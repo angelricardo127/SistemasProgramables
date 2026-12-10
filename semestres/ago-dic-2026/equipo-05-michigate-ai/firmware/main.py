@@ -16,8 +16,8 @@ except ImportError:
     USA_CLASE_CAMERA = False
 
 # --- 1. Configuracion de Red (debe coincidir con COM7 e ipconfig de tu laptop) ---
-WIFI_SSID = "Mega_2.4G_A6A4"
-WIFI_PASS = "QsEZSdtZ"
+WIFI_SSID = "TU_RED_WIFI"
+WIFI_PASS = "TU_CONTRASENA_WIFI"
 BROKER = "192.168.1.13"
 PORT = 1883
 CLIENT_ID = "esp32_michigate_cam"
