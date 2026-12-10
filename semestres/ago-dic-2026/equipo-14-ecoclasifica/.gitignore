@@ -1,0 +1,12 @@
+firmware/config.py
+servidor/venv/
+__pycache__/
+*.pyc
+servidor/ia/ultimo_frame.jpg
+servidor/capturas/
+servidor/iniciar.bat
+*adminsdk*.json
+serviceAccountKey*.json
+
+# Claves privadas de Firebase
+*adminsdk*.json

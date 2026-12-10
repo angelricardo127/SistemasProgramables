@@ -1,0 +1,8 @@
+{
+  "rules": {
+    "ecoclasifica": {
+      ".read": true,
+      ".write": false
+    }
+  }
+}

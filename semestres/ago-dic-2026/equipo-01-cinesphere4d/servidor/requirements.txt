@@ -1,0 +1,12 @@
+# Programas de la PC (servidor/). Instalar en el entorno del proyecto:
+# (fuera del repositorio, pesa ~1 GB; la interfaz lo busca ahí sola):
+#   py -3 -m venv $env:LOCALAPPDATA\CineSphere\venv
+#   & $env:LOCALAPPDATA\CineSphere\venv\Scripts\python.exe -m pip install -r requirements.txt
+opencv-python>=4.8
+numpy
+pillow
+torch
+transformers
+pyserial
+firebase-admin          # subir a Firebase (mqtt_bridge.py)
+mpremote                # subir el firmware MicroPython al ESP32 y a la ESP32-CAM

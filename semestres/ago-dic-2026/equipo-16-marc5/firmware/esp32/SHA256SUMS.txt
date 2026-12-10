@@ -1,0 +1,1 @@
+9c4edabd8d94ba139c70c9a813f372331dfb4f60265d1065f7433ab38a1415a9  marc5_esp32_completo.bin

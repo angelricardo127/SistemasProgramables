@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full bg-white">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>K9-Locate Mobile App</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Leaflet (Mapa) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        k9: {
+                            blue: '#4A6B82',    
+                            blueHover: '#3D5A6E',
+                            yellow: '#C88A4D',    
+                            yellowLight: '#F3EAD3',
+                            bgLight: '#FFFFFF',   
+                            cardBg: '#FFFFFF',    
+                            darkText: '#3D352E'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+        .tab-content.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        #k9-map {
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        ::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body class="h-full text-[#3D352E] flex flex-col justify-between overflow-hidden bg-white">
+
+    <!-- HEADER / BARRA SUPERIOR -->
+    <header class="bg-white/90 border-b border-slate-200 px-4 py-3 sticky top-0 z-40 flex items-center justify-between shadow-2xs backdrop-blur-md">
+        <div class="flex items-center space-x-3">
+            <div class="relative">
+                <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-[#C88A4D] to-[#4A6B82] p-0.5 shadow-2xs">
+                    <div class="w-full h-full bg-white rounded-full flex items-center justify-center text-[#C88A4D]">
+                        <i class="fa-solid fa-dog text-lg"></i>
+                    </div>
+                </div>
+                <span class="absolute bottom-0 right-0 w-3 h-3 bg-emerald-600 border-2 border-white rounded-full shadow-2xs"></span>
+            </div>
+            <div>
+                <div class="flex items-center gap-1.5">
+                    <h1 class="font-bold text-sm text-[#3D352E]">Cookie</h1>
+                    <span class="text-[10px] font-bold bg-amber-50 text-amber-800 px-2 py-0.5 rounded-full border border-amber-200 shadow-2xs">Chihuahua</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex items-center space-x-2">
+            <!-- Botón Silbato en Header -->
+            <button id="btn-header-buzzer" onclick="toggleBuzzer()" class="w-9 h-9 rounded-full bg-[#C88A4D] border border-[#B3793D] text-white flex items-center justify-center active:scale-90 transition shadow-2xs hover:bg-[#B3793D]">
+                <i class="fa-solid fa-bullhorn text-sm"></i>
+            </button>
+            <!-- Botón Premio en Header -->
+            <button onclick="triggerTreatModal()" class="w-9 h-9 rounded-full bg-[#C88A4D] border border-[#B3793D] text-white flex items-center justify-center active:scale-90 transition shadow-2xs hover:bg-[#B3793D]">
+                <i class="fa-solid fa-cookie-bite text-sm"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- CONTENEDOR PRINCIPAL -->
+    <main class="flex-1 overflow-y-auto px-4 py-4 space-y-4 pb-24 bg-white">
+
+        <!-- ================= TAB 1: INICIO ================= -->
+        <div id="tab-home" class="tab-content active space-y-4">
+            
+            <!-- BANNER DE ESTADO DE IA -->
+            <div id="alert-banner" class="bg-slate-50 border border-slate-200 p-3.5 rounded-2xl flex items-center justify-between gap-3 text-xs shadow-2xs">
+                <div class="space-y-1">
+                    <div id="alert-title" class="font-bold text-[#6B4E31]">Sistema IA activo</div>
+                    <div id="alert-sub" class="text-[11px] text-[#7A6E65]">Esperando estado de la IA...</div>
+                    <div id="alert-person-badge" class="hidden inline-flex items-center gap-1.5 bg-white border border-emerald-200 text-emerald-900 font-extrabold text-[11px] px-2.5 py-1 rounded-lg shadow-2xs">
+                        <i class="fa-solid fa-user-check text-emerald-600"></i>
+                        <span id="alert-person-name">---</span>
+                    </div>
+                </div>
+                <i class="fa-solid fa-shield-halved text-[#4A6B82] text-lg shrink-0"></i>
+            </div>
+
+            <!-- CÁMARA EN VIVO: CUADRADO CENTRADO -->
+            <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-2xs">
+                <div class="p-3 border-b border-slate-100 flex items-center justify-between text-xs">
+                    <span class="font-bold text-[#3D352E] flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-[#4A6B82] animate-pulse"></span>
+                    </span>
+                </div>
+                
+                <!-- Cuadrado centrado de tamaño medio-grande -->
+                <div class="relative bg-slate-950 w-80 h-80 sm:w-96 sm:h-96 mx-auto rounded-2xl overflow-hidden border border-slate-300 flex items-center justify-center my-4 shadow-md">
+                    <img id="esp32-stream-mini" 
+                         src="/video_ia"
+                         class="w-full h-full object-cover" 
+                         alt="Cámara en Vivo">
+                </div>
+
+                <div class="p-2.5 bg-slate-50 flex items-center justify-between text-xs border-t border-slate-100">
+                    <button onclick="switchTab('cam')" class="text-[#4A6B82] text-xs font-bold flex items-center gap-1 hover:underline">
+                        Ver pantalla completa <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- TARJETAS DE TELEMETRÍA -->
+            <div class="grid grid-cols-2 gap-3">
+                
+                <!-- Sensor MAX30100 (Pulso BPM y Oxigenación SpO2) -->
+                <div class="bg-white border border-slate-200 p-3.5 rounded-2xl space-y-1 shadow-2xs">
+                    <div class="flex items-center justify-between text-xs text-[#7A6E65]">
+                        <span>Pulso</span>
+                        <i class="fa-solid fa-heart-pulse text-rose-500 animate-pulse text-sm"></i>
+                    </div>
+                    <div class="flex items-baseline space-x-1">
+                        <span id="m-stat-bpm" class="text-2xl font-black text-[#3D352E]">0</span>
+                        <span class="text-xs text-[#7A6E65] font-semibold">BPM</span>
+                    </div>
+                    <div class="text-[10px] text-[#7A6E65] font-medium">
+                        Oxigenación (SpO₂): <span id="m-stat-spo2" class="font-bold text-[#3D352E]">0%</span>
+                    </div>
+                </div>
+
+                <!-- Temperatura y Humedad (DHT11) -->
+                <div class="bg-white border border-slate-200 p-3.5 rounded-2xl space-y-1 shadow-2xs">
+                    <div class="flex items-center justify-between text-xs text-[#7A6E65]">
+                        <span>Temperatura</span>
+                        <i class="fa-solid fa-temperature-half text-[#C88A4D] text-sm"></i>
+                    </div>
+                    <div class="flex items-baseline space-x-1">
+                        <span id="m-stat-temp" class="text-2xl font-black text-[#3D352E]">--</span>
+                        <span class="text-xs text-[#7A6E65] font-semibold">°C</span>
+                    </div>
+                    <div class="text-[10px] text-[#7A6E65] font-medium">
+                        Humedad: <span id="m-stat-hum">--%</span>
+                    </div>
+                </div>
+
+                <!-- MPU-6050 MOVIMIENTO -->
+                <div class="bg-white border border-slate-200 p-4 rounded-2xl space-y-3 col-span-2 shadow-2xs">
+                    <div class="flex items-center justify-between text-xs text-[#7A6E65]">
+                        <span class="flex items-center gap-1.5 font-medium text-[#554A41]">
+                            <i class="fa-solid fa-compass text-[#4A6B82]"></i> Movimiento 
+                        </span>
+                    </div>
+                    
+                    <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-center">
+                        <div id="m-state-badge" class="text-lg font-black text-[#4A6B82] tracking-wide">
+                            Tranquilo
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2 text-center pt-1">
+                        <div class="bg-slate-50 p-2 rounded-xl border border-slate-200">
+                            <div class="text-[10px] text-[#8C7E72]">Eje X</div>
+                            <div id="m-accel-x" class="text-xs font-bold text-[#3D352E]">0.00 g</div>
+                        </div>
+                        <div class="bg-slate-50 p-2 rounded-xl border border-slate-200">
+                            <div class="text-[10px] text-[#8C7E72]">Eje Y</div>
+                            <div id="m-accel-y" class="text-xs font-bold text-[#3D352E]">0.00 g</div>
+                        </div>
+                        <div class="bg-slate-50 p-2 rounded-xl border border-slate-200">
+                            <div class="text-[10px] text-[#8C7E72]">Eje Z</div>
+                            <div id="m-accel-z" class="text-xs font-bold text-[#3D352E]">1.00 g</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- GPS NEO-6M -->
+                <div class="bg-white border border-slate-200 p-4 rounded-2xl space-y-3 col-span-2 shadow-2xs">
+                    <div class="flex items-center justify-between text-xs text-[#7A6E65]">
+                        <span class="flex items-center gap-1.5 font-medium text-[#554A41]">
+                            <i class="fa-solid fa-location-dot text-[#C88A4D]"></i> Ubicación
+                        </span>
+                        <span class="text-[10px] text-[#A6753C] font-bold">Precisión 2.0m</span>
+                    </div>
+                    
+                    <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-center">
+                        <div class="text-[11px] text-[#8C7E72] font-semibold mb-0.5">Coordenadas en Vivo</div>
+                        <div id="m-gps-coords" class="text-base sm:text-lg font-mono font-black text-[#3D352E] tracking-tight">
+                            Esperando señal GPS...
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end pt-1">
+                        <button onclick="switchTab('map')" class="bg-[#4A6B82] hover:bg-[#3D5A6E] text-white px-4 py-2 rounded-xl text-xs font-bold shadow-2xs transition">
+                            Ver mapa completo
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- BOTONES DE ACCIONES -->
+            <div class="bg-white border border-slate-200 p-3.5 rounded-2xl space-y-2.5 shadow-2xs">
+                <div class="grid grid-cols-2 gap-3">
+                    <button onclick="triggerTreatModal()" class="bg-[#C88A4D] border border-[#B3793D] hover:bg-[#B3793D] text-white p-3.5 rounded-xl flex flex-col items-center justify-center space-y-1.5 active:scale-95 transition shadow-2xs font-bold">
+                        <i class="fa-solid fa-cookie-bite text-xl"></i>
+                        <span class="text-xs">Premio</span>
+                    </button>
+
+                    <button id="btn-main-buzzer" onclick="toggleBuzzer()" class="bg-[#C88A4D] border border-[#B3793D] hover:bg-[#B3793D] text-white p-3.5 rounded-xl flex flex-col items-center justify-center space-y-1.5 active:scale-95 transition shadow-2xs font-bold">
+                        <i id="icon-main-buzzer" class="fa-solid fa-bullhorn text-xl text-white"></i>
+                        <span id="text-main-buzzer" class="text-xs">Silbato</span>
+                    </button>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- ================= TAB 2: CÁMARA ESP32-CAM ================= -->
+        <div id="tab-cam" class="tab-content space-y-4">
+            <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-2xs">
+                <div class="flex items-center justify-between">
+                    <h2 class="font-bold text-sm text-[#3D352E] flex items-center gap-2">
+                        <i class="fa-solid fa-video text-[#4A6B82]"></i> Transmisión
+                    </h2>
+                </div>
+
+                <div class="relative bg-slate-950 w-80 h-80 sm:w-[420px] sm:h-[420px] mx-auto rounded-2xl overflow-hidden border border-slate-300 flex items-center justify-center shadow-md my-4">
+                    <img id="esp32-stream-full" 
+                         src="/video_ia"
+                         class="w-full h-full object-cover" 
+                         alt="Cámara en Vivo">
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= TAB 3: MAPA GPS ================= -->
+        <div id="tab-map" class="tab-content space-y-4">
+            <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-2xs">
+                <div class="p-3 border-b border-slate-100 flex items-center justify-between">
+                    <span class="font-bold text-xs text-[#3D352E]">GPS</span>
+                    <span id="map-gps-status" class="text-[10px] bg-amber-50 text-amber-800 px-2.5 py-0.5 rounded-full font-bold border border-amber-200">
+                        Esperando señal GPS
+                    </span>
+                </div>
+
+                <div class="relative bg-slate-100 h-96 w-full">
+                    <div id="k9-map"></div>
+                    
+                    <button onclick="centrarMapa()" class="absolute bottom-3 right-3 z-[400] bg-white text-[#4A6B82] border border-slate-200 px-3 py-2 rounded-xl shadow-md text-xs font-bold hover:bg-slate-50 transition">
+                        <i class="fa-solid fa-crosshairs mr-1"></i> Centrar
+                    </button>
+                </div>
+
+                <div class="p-3 bg-slate-50 text-xs border-t border-slate-100 flex items-center justify-between">
+                    <span class="text-[#7A6E65] font-medium">Ubicación actual:</span>
+                    <span id="map-coords-text" class="font-mono font-bold text-[#3D352E]">Sin coordenadas aún</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= TAB 4: SALUD ================= -->
+        <div id="tab-health" class="tab-content space-y-4">
+            <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-2xs">
+                <h2 class="font-bold text-sm text-[#3D352E] flex items-center gap-2">
+                    <i class="fa-solid fa-heart-pulse text-rose-500"></i> Historial de pulso (BPM)
+                </h2>
+
+                <div class="h-44 w-full">
+                    <canvas id="mBpmChart"></canvas>
+                </div>
+
+                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1.5 text-xs">
+                    <div class="flex justify-between font-medium">
+                        <span class="text-[#7A6E65]">Golpe de calor:</span>
+                        <span class="text-[#4A6B82] font-bold">Riesgo Bajo</span>
+                    </div>
+                    <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                        <div class="bg-[#4A6B82] h-full" style="width: 25%;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- BARRA DE NAVEGACIÓN INFERIOR -->
+    <nav class="bg-white/90 border-t border-slate-200 fixed bottom-0 left-0 right-0 z-50 px-3 py-2 flex items-center justify-around shadow-lg backdrop-blur-lg">
+        <button onclick="switchTab('home')" id="nav-home" class="nav-btn active flex flex-col items-center text-[#4A6B82] transition">
+            <i class="fa-solid fa-house text-lg"></i>
+            <span class="text-[10px] font-semibold mt-0.5">Inicio</span>
+        </button>
+
+        <button onclick="switchTab('cam')" id="nav-cam" class="nav-btn flex flex-col items-center text-slate-400 hover:text-slate-600 transition">
+            <i class="fa-solid fa-video text-lg"></i>
+            <span class="text-[10px] font-semibold mt-0.5">Cámara</span>
+        </button>
+
+        <button onclick="switchTab('map')" id="nav-map" class="nav-btn flex flex-col items-center text-slate-400 hover:text-slate-600 transition">
+            <i class="fa-solid fa-map-location-dot text-lg"></i>
+            <span class="text-[10px] font-semibold mt-0.5">Mapa</span>
+        </button>
+
+        <button onclick="switchTab('health')" id="nav-health" class="nav-btn flex flex-col items-center text-slate-400 hover:text-slate-600 transition">
+            <i class="fa-solid fa-heart-pulse text-lg"></i>
+            <span class="text-[10px] font-semibold mt-0.5">Salud</span>
+        </button>
+    </nav>
+
+    <!-- MODAL DE PREMIO -->
+    <div id="m-treat-modal" class="fixed inset-0 z-50 bg-[#3D352E]/50 backdrop-blur-sm hidden flex items-end sm:items-center justify-center p-4">
+        <div class="bg-white border border-slate-200 w-full max-w-xs rounded-3xl p-5 text-center space-y-4 shadow-2xl animate-fadeIn">
+            <div class="w-16 h-16 bg-amber-50 text-[#C88A4D] rounded-2xl flex items-center justify-center text-3xl mx-auto border border-amber-200 shadow-2xs">
+                <i class="fa-solid fa-cookie-bite animate-bounce"></i>
+            </div>
+            <div>
+                <h3 class="font-bold text-[#3D352E] text-base">Premio entregado</h3>
+            </div>
+            <button onclick="closeTreatModal()" class="w-full bg-[#4A6B82] hover:bg-[#3D5A6E] text-white font-extrabold py-3 rounded-2xl text-xs active:scale-95 shadow-2xs transition">
+                Aceptar
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL DE ALERTA DE SEGURIDAD (PERSONA DESCONOCIDA) -->
+    <div id="m-security-modal" class="fixed inset-0 z-50 bg-[#3D352E]/50 backdrop-blur-sm hidden flex items-end sm:items-center justify-center p-4">
+        <div class="bg-white border border-rose-200 w-full max-w-xs rounded-3xl p-5 text-center space-y-4 shadow-2xl animate-fadeIn">
+            <div class="w-16 h-16 bg-rose-50 text-rose-600 rounded-2xl flex items-center justify-center text-3xl mx-auto border border-rose-200 shadow-2xs">
+                <i class="fa-solid fa-triangle-exclamation animate-bounce"></i>
+            </div>
+            <div class="space-y-1">
+                <h3 class="font-bold text-[#3D352E] text-base">Persona desconocida</h3>
+                <p class="text-xs text-[#7A6E65]">Se activó el buzzer de alerta en el arnés.</p>
+            </div>
+            <button onclick="apagarBuzzerAlerta()" class="w-full bg-rose-600 hover:bg-rose-700 text-white font-extrabold py-3 rounded-2xl text-xs active:scale-95 shadow-2xs transition flex items-center justify-center gap-2">
+                <i class="fa-solid fa-volume-xmark"></i>
+                <span>Apagar buzzer</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- LÓGICA JAVASCRIPT -->
+    <script>
+        const ESP32_MAIN_IP = '192.168.137.29'; // IP actual de tu ESP32 Principal
+        const SERVIDOR_IA_URL = (window.location.protocol === 'file:')
+            ? 'http://192.168.137.1:5000'
+            : `${window.location.protocol}//${window.location.hostname}:5000`;
+
+        let isBuzzerActive = false;
+        let ultimaAlertaIdMostrada = 0;
+        let bloqueoSyncBuzzerHasta = 0;
+        let mChart;
+        let mapInstance = null;
+        let petMarker = null;
+        let currentCoords = [21.1221, -101.6826];
+        let hasRealFix = false;
+
+        window.onload = function() {
+            const streamMini = document.getElementById('esp32-stream-mini');
+            const streamFull = document.getElementById('esp32-stream-full');
+            if (streamMini) streamMini.src = `${SERVIDOR_IA_URL}/video_ia`;
+            if (streamFull) streamFull.src = `${SERVIDOR_IA_URL}/video_ia`;
+
+            initMobileChart();
+            initMapa();
+
+            setInterval(actualizarTelemetria, 1500);
+            setInterval(actualizarEstadoIA, 1000);
+        };
+
+        function initMapa() {
+            if (typeof L === 'undefined' || mapInstance) return;
+
+            mapInstance = L.map('k9-map').setView(currentCoords, 16);
+
+            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+                maxZoom: 19,
+                attribution: 'Tiles &copy; Esri'
+            }).addTo(mapInstance);
+
+            petMarker = L.circleMarker(currentCoords, {
+                radius: 10,
+                fillColor: '#C88A4D',
+                color: '#3D352E',
+                weight: 2,
+                opacity: 1,
+                fillOpacity: 0.95
+            }).addTo(mapInstance).bindPopup('Cookie');
+        }
+
+        function actualizarPosicionMapa(lat, lon) {
+            currentCoords = [lat, lon];
+            hasRealFix = true;
+
+            const coordsText = `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
+            document.getElementById('m-gps-coords').innerText = coordsText;
+            document.getElementById('map-coords-text').innerText = coordsText;
+
+            const statusBadge = document.getElementById('map-gps-status');
+            statusBadge.className = "text-[10px] bg-emerald-50 text-emerald-800 px-2.5 py-0.5 rounded-full font-bold border border-emerald-200";
+            statusBadge.innerText = "GPS activo";
+
+            if (mapInstance && petMarker) {
+                petMarker.setLatLng(currentCoords);
+                mapInstance.setView(currentCoords, mapInstance.getZoom());
+            }
+        }
+
+        function centrarMapa() {
+            initMapa();
+            if (mapInstance) {
+                mapInstance.invalidateSize();
+                mapInstance.setView(currentCoords, hasRealFix ? 17 : 15);
+            }
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(el => {
+                el.classList.remove('text-[#4A6B82]');
+                el.classList.add('text-slate-400');
+            });
+
+            document.getElementById('tab-' + tabId).classList.add('active');
+            const activeNav = document.getElementById('nav-' + tabId);
+            activeNav.classList.remove('text-slate-400');
+            activeNav.classList.add('text-[#4A6B82]');
+
+            if (tabId === 'map') {
+                initMapa();
+                setTimeout(() => {
+                    if (mapInstance) {
+                        mapInstance.invalidateSize();
+                        mapInstance.setView(currentCoords, mapInstance.getZoom());
+                    }
+                }, 100);
+            }
+        }
+
+        function actualizarEstilosBuzzer(activo) {
+            isBuzzerActive = activo;
+
+            const mainBtn = document.getElementById('btn-main-buzzer');
+            const mainIcon = document.getElementById('icon-main-buzzer');
+            const mainText = document.getElementById('text-main-buzzer');
+            const headerBtn = document.getElementById('btn-header-buzzer');
+
+            if (activo) {
+                mainBtn.className = "bg-rose-600 border border-rose-500 hover:bg-rose-700 text-white p-3.5 rounded-xl flex flex-col items-center justify-center space-y-1.5 active:scale-95 transition animate-pulse shadow-2xs font-bold";
+                mainIcon.className = "fa-solid fa-volume-high text-xl text-white";
+                mainText.innerText = "Silbato";
+
+                headerBtn.className = "w-9 h-9 rounded-full bg-rose-500 border border-rose-600 text-white flex items-center justify-center active:scale-90 transition animate-pulse shadow-2xs";
+            } else {
+                mainBtn.className = "bg-[#C88A4D] border border-[#B3793D] hover:bg-[#B3793D] text-white p-3.5 rounded-xl flex flex-col items-center justify-center space-y-1.5 active:scale-95 transition shadow-2xs font-bold";
+                mainIcon.className = "fa-solid fa-bullhorn text-xl text-white";
+                mainText.innerText = "Silbato";
+
+                headerBtn.className = "w-9 h-9 rounded-full bg-[#C88A4D] border border-[#B3793D] text-white flex items-center justify-center active:scale-90 transition shadow-2xs hover:bg-[#B3793D]";
+            }
+        }
+
+        function toggleBuzzer() {
+            const nuevoEstado = !isBuzzerActive;
+            bloqueoSyncBuzzerHasta = Date.now() + 2000;
+            actualizarEstilosBuzzer(nuevoEstado);
+
+            if (nuevoEstado) {
+                fetch(`http://${ESP32_MAIN_IP}/buzzer_on`).catch(err => console.log('Buzzer ON'));
+            } else {
+                fetch(`http://${ESP32_MAIN_IP}/buzzer_off`).catch(err => console.log('Buzzer OFF'));
+                fetch(`${SERVIDOR_IA_URL}/apagar_alerta_ia`).catch(err => console.log('Alerta IA OFF'));
+                document.getElementById('m-security-modal').classList.add('hidden');
+            }
+
+            if (typeof window.registrarEventoFirestore === 'function') {
+                window.registrarEventoFirestore(
+                    nuevoEstado ? 'silbato_on' : 'silbato_off',
+                    'Control de silbato desde interfaz'
+                );
+            }
+        }
+
+        function apagarBuzzerAlerta() {
+            bloqueoSyncBuzzerHasta = Date.now() + 2500;
+            actualizarEstilosBuzzer(false);
+
+            fetch(`http://${ESP32_MAIN_IP}/buzzer_off`).catch(err => console.log('Buzzer OFF ESP32'));
+            fetch(`${SERVIDOR_IA_URL}/apagar_alerta_ia`).catch(err => console.log('Buzzer OFF IA'));
+
+            document.getElementById('m-security-modal').classList.add('hidden');
+
+            if (typeof window.registrarEventoFirestore === 'function') {
+                window.registrarEventoFirestore('silbato_off', 'Buzzer apagado desde alerta de seguridad');
+            }
+        }
+
+        function triggerTreatModal() {
+            fetch(`http://${ESP32_MAIN_IP}/soltar_premio`).catch(err => console.log('Servo'));
+            document.getElementById('m-treat-modal').classList.remove('hidden');
+
+            if (typeof window.registrarEventoFirestore === 'function') {
+                window.registrarEventoFirestore('premio', 'Compuerta activada desde interfaz');
+            }
+        }
+
+        function closeTreatModal() {
+            document.getElementById('m-treat-modal').classList.add('hidden');
+        }
+
+        function actualizarTelemetria() {
+            fetch(`http://${ESP32_MAIN_IP}/data`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.ax !== undefined) document.getElementById('m-accel-x').innerText = data.ax + ' g';
+                    if (data.ay !== undefined) document.getElementById('m-accel-y').innerText = data.ay + ' g';
+                    if (data.az !== undefined) document.getElementById('m-accel-z').innerText = data.az + ' g';
+                    
+                    const badge = document.getElementById('m-state-badge');
+                    if (Math.abs(data.ax) > 1.2 || Math.abs(data.ay) > 1.2 || Math.abs(data.az) > 1.5) {
+                        badge.innerText = "En movimiento";
+                        badge.className = "text-lg font-black text-[#C88A4D] tracking-wide";
+                    } else {
+                        badge.innerText = "Tranquilo";
+                        badge.className = "text-lg font-black text-[#4A6B82] tracking-wide";
+                    }
+
+                    if (data.temp !== undefined) document.getElementById('m-stat-temp').innerText = data.temp;
+                    if (data.hum !== undefined) document.getElementById('m-stat-hum').innerText = data.hum + '%';
+
+                    const bpmVal = Number(data.bpm ?? 0);
+                    const spo2Val = Number(data.spo2 ?? 0);
+                    document.getElementById('m-stat-bpm').innerText = bpmVal;
+                    document.getElementById('m-stat-spo2').innerText = spo2Val + '%';
+
+                    if (mChart) {
+                        mChart.data.datasets[0].data.push(bpmVal);
+                        if (mChart.data.datasets[0].data.length > 10) mChart.data.datasets[0].data.shift();
+                        mChart.update();
+                    }
+
+                    if (data.buzzer !== undefined && Date.now() > bloqueoSyncBuzzerHasta) {
+                        const buzzerEncendido = Number(data.buzzer) === 1;
+                        if (buzzerEncendido !== isBuzzerActive) {
+                            actualizarEstilosBuzzer(buzzerEncendido);
+                        }
+                    }
+
+                    if (data.lat !== undefined && data.lon !== undefined) {
+                        if (Number(data.lat) !== 0 && Number(data.lon) !== 0) {
+                            actualizarPosicionMapa(Number(data.lat), Number(data.lon));
+                        } else {
+                            document.getElementById('m-gps-coords').innerText = "Buscando señal GPS...";
+                        }
+                    }
+
+                    if (typeof window.guardarTelemetriaFirestore === 'function') {
+                        window.guardarTelemetriaFirestore(data);
+                    }
+                })
+                .catch(err => console.log('Buscando telemetría ESP32 Principal...'));
+        }
+
+        function actualizarEstadoIA() {
+            fetch(`${SERVIDOR_IA_URL}/estado_ia`)
+                .then(res => res.json())
+                .then(info => {
+                    const banner = document.getElementById('alert-banner');
+                    const bannerTitle = document.getElementById('alert-title');
+                    const bannerSub = document.getElementById('alert-sub');
+                    const personBadge = document.getElementById('alert-person-badge');
+                    const personName = document.getElementById('alert-person-name');
+
+                    if (info.buzzer_alerta && info.alerta_id && info.alerta_id !== ultimaAlertaIdMostrada) {
+                        ultimaAlertaIdMostrada = info.alerta_id;
+                        actualizarEstilosBuzzer(true);
+                        document.getElementById('m-security-modal').classList.remove('hidden');
+                    }
+
+                    if (info.detectado) {
+                        if (info.es_familiar) {
+                            const nombre = info.nombre || 'Familiar';
+                            banner.className = "bg-emerald-50 border border-emerald-200 p-3.5 rounded-2xl flex items-center justify-between gap-3 text-xs shadow-2xs";
+                            bannerTitle.innerText = "Familiar Identificado";
+                            bannerTitle.className = "font-bold text-emerald-900";
+                            bannerSub.innerText = info.mensaje;
+                            personName.innerText = `Persona: ${nombre}`;
+                            personBadge.className = "inline-flex items-center gap-1.5 bg-white border border-emerald-200 text-emerald-900 font-extrabold text-[11px] px-2.5 py-1 rounded-lg shadow-2xs";
+                        } else {
+                            banner.className = "bg-rose-50 border border-rose-300 p-3.5 rounded-2xl flex items-center justify-between gap-3 text-xs animate-pulse shadow-2xs";
+                            bannerTitle.innerText = "¡ALERTA DE SEGURIDAD!";
+                            bannerTitle.className = "font-bold text-rose-900";
+                            bannerSub.innerText = info.mensaje;
+                            personName.innerText = "Persona: Desconocido";
+                            personBadge.className = "inline-flex items-center gap-1.5 bg-white border border-rose-200 text-rose-900 font-extrabold text-[11px] px-2.5 py-1 rounded-lg shadow-2xs";
+                        }
+                    } else {
+                        banner.className = "bg-slate-50 border border-slate-200 p-3.5 rounded-2xl flex items-center justify-between gap-3 text-xs shadow-2xs";
+                        bannerTitle.innerText = "Sistema IA activo";
+                        bannerTitle.className = "font-bold text-[#6B4E31]";
+                        bannerSub.innerText = info.mensaje;
+                        personBadge.className = "hidden";
+                    }
+                })
+                .catch(err => console.log('Buscando servidor IA Python...'));
+        }
+
+        function initMobileChart() {
+            const ctx = document.getElementById('mBpmChart').getContext('2d');
+            mChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['', '', '', '', '', '', '', '', '', ''],
+                    datasets: [{
+                        label: 'Pulso (BPM)',
+                        data: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                        borderColor: '#4A6B82',
+                        backgroundColor: 'rgba(74, 107, 130, 0.1)',
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { 
+                        x: { display: false }, 
+                        y: { 
+                            beginAtZero: true, 
+                            suggestedMax: 140
+                        } 
+                    }
+                }
+            });
+        }
+    </script>
+
+    <!-- Firebase Cloud Firestore SDK (Modular) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import {
+            getFirestore,
+            doc,
+            setDoc,
+            addDoc,
+            collection,
+            onSnapshot,
+            serverTimestamp
+        } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "CLAVE_APIKEY",
+            authDomain: "k9-locate-care.firebaseapp.com",
+            projectId: "k9-locate-care",
+            storageBucket: "k9-locate-care.firebasestorage.app",
+            messagingSenderId: "211005161633",
+            appId: "1:211005161633:web:3328c7c67219d14d2030e0"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const estadoActualRef = doc(db, "estado_actual", "actual");
+        const eventosColRef = collection(db, "eventos");
+
+        window.guardarTelemetriaFirestore = async function(data) {
+            try {
+                const payload = {
+                    mascota: "Cookie",
+                    temp: data.temp ?? 0,
+                    hum: data.hum ?? 0,
+                    ax: data.ax ?? 0,
+                    ay: data.ay ?? 0,
+                    az: data.az ?? 0,
+                    bpm: data.bpm ?? 0,
+                    spo2: data.spo2 ?? 0,
+                    ir: data.ir ?? 0,
+                    red: data.red ?? 0,
+                    lat: data.lat ?? 0,
+                    lon: data.lon ?? 0,
+                    satellites: data.satellites ?? 0,
+                    buzzer: data.buzzer ?? 0,
+                    actualizado_en: serverTimestamp()
+                };
+
+                await setDoc(estadoActualRef, payload, { merge: true });
+            } catch (err) {
+                console.log("Error guardando telemetría en Firestore:", err);
+            }
+        };
+
+        window.registrarEventoFirestore = async function(tipoEvento, detalle = "") {
+            try {
+                await addDoc(eventosColRef, {
+                    mascota: "Cookie",
+                    tipo: tipoEvento,
+                    detalle: detalle,
+                    fecha: serverTimestamp()
+                });
+            } catch (err) {
+                console.log("Error registrando evento en Firestore:", err);
+            }
+        };
+
+        onSnapshot(estadoActualRef, (docSnap) => {
+            if (docSnap.exists()) {
+                console.log("Firestore estado_actual/actual sincronizado:", docSnap.data());
+            }
+        });
+        import {
+    getAuth,
+    signInWithEmailAndPassword,
+    onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+
+const auth = getAuth(app);
+
+// Escucha si el dueño ya inició sesión antes de leer o escribir el GPS en Firestore
+onAuthStateChanged(auth, (user) => {
+    if (user) {
+        onSnapshot(estadoActualRef, (docSnap) => {
+            if (docSnap.exists()) {
+                console.log("Firestore sincronizado (usuario autenticado):", docSnap.data());
+            }
+        });
+    } else {
+        const email = prompt("Correo del dueño para acceder a K9-Locate:");
+        const pass = prompt("Contraseña:");
+        if (email && pass) {
+            signInWithEmailAndPassword(auth, email, pass)
+                .catch((err) => alert("Acceso denegado: " + err.message));
+        }
+    }
+});
+    </script>
+</body>
+</html>

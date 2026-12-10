@@ -1,0 +1,340 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Conexiones cineSphere4D</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: hoja de taller. Esquema a lo ancho, luego notas, tabla de pines y consumo. */
+:root{
+  --bg:#eef0ec; --paper:#f8f9f6; --fg:#1d2420; --muted:#5b665f; --line:#c9cfc8;
+  --v12:#c8301f; --v5:#d07a10; --gnd:#2a2f2c; --sig:#1f63c8;
+  --pcb:#1f3f8a; --pcbtxt:#eef3ff; --term:#2f9a5a; --fan:#4a544e; --blk:#202422; --blktxt:#e8ece9;
+  --uln:#2d7a4a; --warn:#a4541a; --case:#dfe3e0; --v33:#7a3fb8; --acl:#8a4b1c; --acn:#2f6fb0; --ace:#2e8b3e;
+  --display:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"Source Sans 3",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#141816; --paper:#1b201d; --fg:#e4e9e5; --muted:#9aa59e; --line:#333b36;
+  --v12:#ff6a55; --v5:#f0a040; --gnd:#c9d1cc; --sig:#6aa7ff;
+  --pcb:#27489a; --pcbtxt:#eef3ff; --term:#36a865; --fan:#a9b4ad; --blk:#0d0f0e; --blktxt:#e8ece9;
+  --uln:#2f8a54; --warn:#f0a060; --case:#2a312d; --v33:#c08af0; --acl:#d08a50; --acn:#6aa7ff; --ace:#5cc070; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141816; --paper:#1b201d; --fg:#e4e9e5; --muted:#9aa59e; --line:#333b36;
+  --v12:#ff6a55; --v5:#f0a040; --gnd:#c9d1cc; --sig:#6aa7ff;
+  --pcb:#27489a; --pcbtxt:#eef3ff; --term:#36a865; --fan:#a9b4ad; --blk:#0d0f0e; --blktxt:#e8ece9;
+  --uln:#2f8a54; --warn:#f0a060; --case:#2a312d; --v33:#c08af0; --acl:#d08a50; --acn:#6aa7ff; --ace:#5cc070; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:16px;line-height:1.55}
+.wrap{max-width:1480px;margin:0 auto;padding-block:32px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:24px}
+h1{font-family:var(--display);font-size:clamp(28px,5vw,42px);font-weight:700;margin:0;line-height:1.1;text-wrap:balance}
+h2{font-family:var(--display);font-size:24px;font-weight:600;margin:0;text-wrap:balance}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+header{display:flex;flex-direction:column;gap:8px}
+header p{margin:0;max-width:68ch;color:var(--muted)}
+.sheet{background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:16px;min-width:0}
+.scroll{overflow-x:auto}
+svg text{font-family:var(--mono)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:14px;color:var(--muted);margin-top:12px}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.legend i{display:inline-block;width:22px;height:3px;border-radius:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:24px}
+.grid>section{display:flex;flex-direction:column;gap:12px;min-width:0}
+table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+td.pin{font-family:var(--mono);font-weight:600;color:var(--sig);white-space:nowrap}
+td.num{text-align:right;font-family:var(--mono);white-space:nowrap}
+tr.total td{font-weight:600;border-bottom:none}
+ol{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:8px}
+ol li{max-width:70ch}
+strong.w{color:var(--warn)}
+.small{font-size:14px;color:var(--muted);margin:0}
+</style>
+
+<div class="wrap">
+<header>
+  <span class="eyebrow">cineSphere4D · esquema final · ESP32 clásico (DevKit)</span>
+  <h1>Conexiones de todo el sistema</h1>
+  <p>Fuente Radox 12 V 5 A (desde 127 V AC), buck XL4016 a 5 V, dos ventiladores en un solo AOD4184, 4 humidificadores ACEBOTT, motor 28BYJ-48 con ULN2003, servo MG995, LED de estado y ESP32-CAM unida al ESP32 por UART2. Pines según firmware/config.py. Como alternativa de cámara para la IA se puede usar una webcam USB conectada a la PC.</p>
+</header>
+
+<div class="sheet">
+  <div class="scroll">
+  <svg viewBox="0 80 1440 820" width="1440" style="max-width:none;display:block" role="img" aria-label="Esquema final: ESP32 DevKit al centro con sus pines usados agrupados por lado. A la izquierda: humidificadores 3 y 4 (GPIO33 y 25), AOD4184 con los dos ventiladores (PWM en GPIO26), ULN2003 con el 28BYJ-48 (GPIO27, 14, 12 y 13), GND y VIN. A la derecha: humidificadores 1 y 2 (GPIO23 y 22), servo MG995 (GPIO21), ESP32-CAM por UART2 (GPIO17 TX a IO33, GPIO16 RX desde IO32), LED de estado en GPIO2 y GND. Abajo a la izquierda: fuente Radox 12 V con fusible, capacitor y buck XL4016 a 5 V. Webcam USB a la PC como alternativa de cámara.">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="var(--sig)"/></marker>
+      <g id="gnd"><path d="M0 0 V8 M-10 8 H10 M-6 13 H6 M-2 18 H2" stroke="var(--gnd)" stroke-width="2.2" fill="none"/></g>
+      <g id="f5d"><path d="M0 0 V14 M-8 14 H8" stroke="var(--v5)" stroke-width="2.5" fill="none"/><text y="28" text-anchor="middle" font-size="10" font-weight="600" fill="var(--v5)">+5 V</text></g>
+      <g id="f5u"><path d="M0 0 V-14 M-8 -14 H8" stroke="var(--v5)" stroke-width="2.5" fill="none"/><text y="-20" text-anchor="middle" font-size="10" font-weight="600" fill="var(--v5)">+5 V</text></g>
+      <g id="f12u"><path d="M0 0 V-14 M-8 -14 H8" stroke="var(--v12)" stroke-width="2.5" fill="none"/><text y="-20" text-anchor="middle" font-size="10" font-weight="600" fill="var(--v12)">+12 V</text></g>
+      <g id="f12d"><path d="M0 0 V14 M-8 14 H8" stroke="var(--v12)" stroke-width="2.5" fill="none"/><text y="28" text-anchor="middle" font-size="10" font-weight="600" fill="var(--v12)">+12 V</text></g>
+      <g id="fanIcon">
+        <circle r="40" fill="var(--paper)" stroke="var(--fan)" stroke-width="2.5"/>
+        <path d="M0 0 C6 -14 18 -26 30 -18 C20 -10 10 -4 0 0Z" fill="var(--fan)"/>
+        <path d="M0 0 C14 6 26 18 18 30 C10 20 4 10 0 0Z" fill="var(--fan)"/>
+        <path d="M0 0 C-6 14 -18 26 -30 18 C-20 10 -10 4 0 0Z" fill="var(--fan)"/>
+        <path d="M0 0 C-14 -6 -26 -18 -18 -30 C-10 -20 -4 -10 0 0Z" fill="var(--fan)"/>
+        <circle r="7" fill="var(--paper)" stroke="var(--fan)" stroke-width="2"/>
+      </g>
+      <g id="hum">
+        <rect x="0" y="0" width="110" height="100" rx="5" fill="var(--blk)"/>
+        <text x="55" y="24" text-anchor="middle" font-size="10" fill="var(--blktxt)">ACEBOTT</text>
+        <circle cx="55" cy="52" r="12" fill="none" stroke="#c9cfd4" stroke-width="2"/>
+        <circle cx="55" cy="52" r="4" fill="#c9cfd4"/>
+        <text x="20" y="92" text-anchor="middle" font-size="11" font-weight="600" fill="var(--blktxt)">S</text>
+        <text x="55" y="92" text-anchor="middle" font-size="11" font-weight="600" fill="var(--blktxt)">V</text>
+        <text x="90" y="92" text-anchor="middle" font-size="11" font-weight="600" fill="var(--blktxt)">G</text>
+      </g>
+    </defs>
+
+    <!-- ===================== ESP32 DevKit (centro) ===================== -->
+    <rect x="640" y="330" width="220" height="400" rx="10" fill="var(--paper)" stroke="var(--fg)" stroke-width="2"/>
+    <rect x="715" y="312" width="70" height="18" rx="2" fill="var(--case)" stroke="var(--fg)" stroke-width="1.5"/>
+    <text x="750" y="325" text-anchor="middle" font-size="9" fill="var(--muted)">antena</text>
+    <rect x="730" y="730" width="40" height="14" rx="2" fill="var(--case)" stroke="var(--fg)" stroke-width="1.5"/>
+    <text x="750" y="760" text-anchor="middle" font-size="9" fill="var(--muted)">USB</text>
+    <text x="750" y="497" text-anchor="middle" font-size="17" font-weight="600" fill="var(--fg)">ESP32 DevKit</text>
+    <text x="750" y="514" text-anchor="middle" font-size="10" fill="var(--muted)">D0WD-V3 · 30 pines</text>
+    <!-- pines lado izquierdo -->
+    <g fill="var(--fg)">
+      <rect x="636" y="366" width="8" height="8"/><rect x="636" y="406" width="8" height="8"/><rect x="636" y="446" width="8" height="8"/>
+      <rect x="636" y="486" width="8" height="8"/><rect x="636" y="526" width="8" height="8"/><rect x="636" y="566" width="8" height="8"/>
+      <rect x="636" y="606" width="8" height="8"/><rect x="636" y="646" width="8" height="8"/><rect x="636" y="686" width="8" height="8"/>
+      <rect x="856" y="366" width="8" height="8"/><rect x="856" y="406" width="8" height="8"/><rect x="856" y="446" width="8" height="8"/>
+      <rect x="856" y="526" width="8" height="8"/><rect x="856" y="566" width="8" height="8"/><rect x="856" y="606" width="8" height="8"/>
+      <rect x="856" y="646" width="8" height="8"/>
+    </g>
+    <g font-size="11" font-weight="600" fill="var(--sig)">
+      <text x="652" y="374">IO33</text><text x="652" y="414">IO25</text><text x="652" y="454">IO26</text>
+      <text x="652" y="494">IO27</text><text x="652" y="534">IO14</text><text x="652" y="574">IO12</text>
+      <text x="652" y="614">IO13</text>
+    </g>
+    <text x="652" y="654" font-size="11" font-weight="600" fill="var(--fg)">GND</text>
+    <text x="652" y="694" font-size="11" font-weight="600" fill="var(--v5)">VIN</text>
+    <g font-size="11" font-weight="600" fill="var(--sig)" text-anchor="end">
+      <text x="848" y="374">IO23</text><text x="848" y="414">IO22</text><text x="848" y="454">IO21</text>
+      <text x="848" y="534">IO17 TX2</text><text x="848" y="574">IO16 RX2</text><text x="848" y="614">IO2</text>
+    </g>
+    <text x="848" y="654" text-anchor="end" font-size="11" font-weight="600" fill="var(--fg)">GND</text>
+
+    <!-- ===================== Lado izquierdo ===================== -->
+    <!-- Humidificadores 4 y 3 (arriba a la izquierda) -->
+    <text x="475" y="110" text-anchor="middle" font-size="11" font-weight="600" fill="var(--fg)">Humidif. 4</text>
+    <text x="595" y="110" text-anchor="middle" font-size="11" font-weight="600" fill="var(--fg)">Humidif. 3</text>
+    <use href="#hum" x="420" y="120"/><use href="#hum" x="540" y="120"/><text x="475" y="197" text-anchor="middle" font-size="9" fill="var(--blktxt)">humo</text><text x="595" y="197" text-anchor="middle" font-size="9" fill="var(--blktxt)">humo</text>
+    <use href="#f5d" x="475" y="220"/><use href="#gnd" x="510" y="220"/>
+    <use href="#f5d" x="595" y="220"/><use href="#gnd" x="630" y="220"/>
+    <g stroke="var(--sig)" stroke-width="2.5" fill="none">
+      <path d="M636 370 H560 V220"/>
+      <path d="M636 410 H440 V220"/>
+    </g>
+    <g fill="var(--sig)"><circle cx="560" cy="220" r="3.5"/><circle cx="440" cy="220" r="3.5"/></g>
+
+    <!-- Ventiladores (arriba, extremo izquierdo) con diodo 1N5819 -->
+    <text x="195" y="110" text-anchor="middle" font-size="11" font-weight="600" fill="var(--fg)">2 ventiladores 12 V (en paralelo)</text>
+    <rect x="60" y="120" width="270" height="120" rx="6" fill="none" stroke="var(--fg)" stroke-width="2"/>
+    <use href="#fanIcon" transform="translate(130,170) scale(.55)"/>
+    <use href="#fanIcon" transform="translate(260,170) scale(.55)"/>
+    <text x="195" y="137" text-anchor="middle" font-size="9" fill="var(--muted)">rojo a +, negro a −</text>
+    <!-- diodo entre + y − (cátodo a +) -->
+    <path d="M110 240 V218 H135 M155 218 H180 V240" stroke="var(--fg)" stroke-width="2" fill="none"/>
+    <path d="M155 210 L155 226 L137 218 Z" fill="var(--fg)"/><path d="M135 210 V226" stroke="var(--fg)" stroke-width="3"/>
+    <text x="145" y="206" text-anchor="middle" font-size="9" fill="var(--muted)">1N5819</text>
+    <text x="104" y="236" text-anchor="end" font-size="11" font-weight="600" fill="var(--fg)">+</text>
+    <text x="188" y="236" font-size="11" font-weight="600" fill="var(--fg)">−</text>
+    <use href="#f12d" x="110" y="240"/>
+
+    <!-- AOD4184: + arriba, − abajo, LOAD a la izquierda, PWM y GND a la derecha -->
+    <rect x="220" y="405" width="140" height="90" rx="6" fill="var(--pcb)"/>
+    <g font-size="10" font-weight="600" fill="var(--pcbtxt)">
+      <text x="250" y="422" text-anchor="middle">+</text><text x="290" y="490" text-anchor="middle">−</text>
+      <text x="228" y="454">LOAD</text><text x="352" y="454" text-anchor="end">PWM</text><text x="352" y="484" text-anchor="end">GND</text>
+    </g>
+    <text x="290" y="470" text-anchor="middle" font-size="11" font-weight="600" fill="var(--pcbtxt)">AOD4184</text>
+    <use href="#f12u" x="250" y="405"/>
+    <use href="#gnd" x="290" y="495"/>
+    <path d="M360 480 H380" stroke="var(--gnd)" stroke-width="2.5"/><use href="#gnd" x="380" y="480"/>
+    <!-- LOAD -> − de los ventiladores (un quiebre) -->
+    <path d="M220 450 H180 V240" stroke="var(--gnd)" stroke-width="2.5" fill="none"/>
+    <circle cx="180" cy="240" r="3.5" fill="var(--gnd)"/>
+    <!-- PWM GPIO26 (recto) -->
+    <path d="M636 450 H360" stroke="var(--sig)" stroke-width="2.5"/>
+    <text x="500" y="443" text-anchor="middle" font-size="10" fill="var(--sig)">PWM ventiladores</text>
+
+    <!-- ULN2003 + 28BYJ-48 -->
+    <rect x="420" y="470" width="140" height="170" rx="6" fill="var(--uln)"/>
+    <g font-size="10" font-weight="600" fill="var(--pcbtxt)" text-anchor="end">
+      <text x="552" y="494">IN4</text><text x="552" y="534">IN3</text><text x="552" y="574">IN2</text><text x="552" y="614">IN1</text>
+    </g>
+    <text x="470" y="632" text-anchor="middle" font-size="10" font-weight="600" fill="var(--pcbtxt)">+</text>
+    <text x="520" y="632" text-anchor="middle" font-size="10" font-weight="600" fill="var(--pcbtxt)">−</text>
+    <text x="478" y="512" text-anchor="middle" font-size="13" font-weight="600" fill="var(--pcbtxt)">ULN2003</text>
+    <g stroke="var(--sig)" stroke-width="2.5">
+      <path d="M636 490 H560 M636 530 H560 M636 570 H560 M636 610 H560"/>
+    </g>
+    <use href="#f5d" x="470" y="640"/><use href="#gnd" x="520" y="640"/>
+    <g stroke-width="2.5" fill="none">
+      <path d="M420 540 H364" stroke="#3a6fd8"/><path d="M420 550 H364" stroke="#e05aa8"/>
+      <path d="M420 560 H364" stroke="#f0c020"/><path d="M420 570 H364" stroke="#f08a20"/><path d="M420 580 H364" stroke="#e03a2a"/>
+    </g>
+    <circle cx="330" cy="560" r="34" fill="var(--paper)" stroke="var(--fan)" stroke-width="2.5"/>
+    <circle cx="330" cy="560" r="8" fill="#c9a24a"/>
+    <text x="330" y="612" text-anchor="middle" font-size="11" font-weight="600" fill="var(--fg)">28BYJ-48 (5 V)</text>
+
+    <!-- GND y VIN del ESP32 -->
+    <path d="M636 650 H610" stroke="var(--gnd)" stroke-width="2.5"/><use href="#gnd" x="610" y="650"/>
+    <path d="M636 690 H600" stroke="var(--v5)" stroke-width="2.5"/><use href="#f5d" x="600" y="690"/>
+
+    <!-- ===================== Lado derecho ===================== -->
+    <text x="975" y="110" text-anchor="middle" font-size="11" font-weight="600" fill="var(--fg)">Humidif. 1</text>
+    <text x="1095" y="110" text-anchor="middle" font-size="11" font-weight="600" fill="var(--fg)">Humidif. 2</text>
+    <use href="#hum" x="920" y="120"/><use href="#hum" x="1040" y="120"/><text x="975" y="197" text-anchor="middle" font-size="9" fill="var(--blktxt)">cítrico</text><text x="1095" y="197" text-anchor="middle" font-size="9" fill="var(--blktxt)">mar</text>
+    <use href="#f5d" x="975" y="220"/><use href="#gnd" x="1010" y="220"/>
+    <use href="#f5d" x="1095" y="220"/><use href="#gnd" x="1130" y="220"/>
+    <g stroke="var(--sig)" stroke-width="2.5" fill="none">
+      <path d="M864 370 H940 V220"/>
+      <path d="M864 410 H1060 V220"/>
+    </g>
+    <g fill="var(--sig)"><circle cx="940" cy="220" r="3.5"/><circle cx="1060" cy="220" r="3.5"/></g>
+    <text x="1240" y="150" font-size="10" fill="var(--muted)">S = señal (activo en bajo)</text>
+    <text x="1240" y="166" font-size="10" fill="var(--muted)">V = 5 V · G = GND</text>
+
+    <!-- Servo MG995 (recto desde IO21) -->
+    <rect x="1000" y="425" width="130" height="80" rx="5" fill="var(--paper)" stroke="var(--fg)" stroke-width="2"/>
+    <circle cx="1065" cy="465" r="14" fill="none" stroke="var(--fan)" stroke-width="2"/>
+    <path d="M1065 465 L1087 455" stroke="var(--fan)" stroke-width="5" stroke-linecap="round"/>
+    <text x="1008" y="447" font-size="10" font-weight="600" fill="var(--fg)">S</text>
+    <text x="1122" y="444" text-anchor="end" font-size="10" font-weight="600" fill="var(--fg)">+</text>
+    <text x="1122" y="479" text-anchor="end" font-size="10" font-weight="600" fill="var(--fg)">−</text>
+    <text x="1065" y="499" text-anchor="middle" font-size="10" font-weight="600" fill="var(--fg)">Servo MG995</text>
+    <path d="M864 450 H1000" stroke="var(--sig)" stroke-width="2.5"/>
+    <path d="M1130 440 H1150" stroke="var(--v5)" stroke-width="2.5"/><use href="#f5u" x="1150" y="440"/>
+    <path d="M1130 475 H1150" stroke="var(--gnd)" stroke-width="2.5"/><use href="#gnd" x="1150" y="475"/>
+
+    <!-- ESP32-CAM por UART2 (rectos) -->
+    <rect x="1180" y="505" width="150" height="140" rx="6" fill="var(--blk)"/>
+    <circle cx="1300" cy="532" r="13" fill="#2b2f33" stroke="#8a9096" stroke-width="2"/>
+    <circle cx="1300" cy="532" r="5" fill="#5a7fb0"/>
+    <g font-size="9" font-weight="600" fill="var(--blktxt)">
+      <text x="1188" y="534">IO33 RX</text><text x="1188" y="574">IO32 TX</text>
+    </g>
+    <text x="1255" y="604" text-anchor="middle" font-size="12" font-weight="600" fill="var(--blktxt)">ESP32-CAM</text>
+    <text x="1255" y="618" text-anchor="middle" font-size="9" fill="var(--blktxt)">Freenove WROVER</text>
+    <g font-size="9" font-weight="600" fill="var(--blktxt)" text-anchor="middle"><text x="1210" y="639">5V</text><text x="1300" y="639">GND</text></g>
+    <use href="#f5d" x="1210" y="645"/><use href="#gnd" x="1300" y="645"/>
+    <g stroke="var(--sig)" stroke-width="2.5" fill="none">
+      <path d="M864 530 H1176" marker-end="url(#arr)"/>
+      <path d="M1180 570 H868" marker-end="url(#arr)"/>
+    </g>
+    <text x="1020" y="554" text-anchor="middle" font-size="10" fill="var(--muted)">UART2 · 115200</text>
+
+    <!-- LED de estado en GPIO2 (en la placa) -->
+    <path d="M864 610 H905 M925 610 H945" stroke="var(--sig)" stroke-width="2.5"/>
+    <path d="M905 600 L905 620 L923 610 Z" fill="var(--sig)"/><path d="M925 600 V620" stroke="var(--sig)" stroke-width="3"/>
+    <use href="#gnd" x="945" y="610"/>
+    <text x="965" y="614" font-size="10" fill="var(--muted)">LED de estado (azul, en la placa)</text>
+    <path d="M864 650 H890" stroke="var(--gnd)" stroke-width="2.5"/><use href="#gnd" x="890" y="650"/>
+
+    <!-- Alternativa de cámara: webcam USB a la PC -->
+    <rect x="1050" y="700" width="360" height="92" rx="6" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="1230" y="724" text-anchor="middle" font-size="11" font-weight="600" fill="var(--fg)">Alternativa: webcam USB (Logitech)</text>
+    <text x="1230" y="742" text-anchor="middle" font-size="10" fill="var(--muted)">Se conecta a la PC, no al ESP32. La IA la usa en lugar</text>
+    <text x="1230" y="758" text-anchor="middle" font-size="10" fill="var(--muted)">de la ESP32-CAM si esta no manda video</text>
+    <text x="1230" y="774" text-anchor="middle" font-size="10" fill="var(--muted)">(servidor/ia/fuente_video.py)</text>
+
+    <!-- ===================== Alimentación (abajo a la izquierda) ===================== -->
+    <rect x="20" y="790" width="40" height="50" rx="6" fill="var(--paper)" stroke="var(--fg)" stroke-width="2"/>
+    <path d="M30 782 V790 M50 782 V790" stroke="var(--fg)" stroke-width="3"/>
+    <text x="40" y="858" text-anchor="middle" font-size="10" font-weight="600" fill="var(--warn)">127 V AC</text>
+    <g stroke-width="2.5">
+      <path d="M60 800 H100" stroke="var(--acl)"/><path d="M60 815 H100" stroke="var(--acn)"/><path d="M60 830 H100" stroke="var(--ace)"/>
+    </g>
+    <rect x="100" y="775" width="160" height="110" rx="4" fill="var(--case)" stroke="var(--fg)" stroke-width="2"/>
+    <g font-size="9" font-weight="600"><text x="106" y="803" fill="#c0392b">L</text><text x="106" y="818" fill="var(--acn)">N</text><text x="106" y="833" fill="var(--ace)">⏚</text></g>
+    <text x="180" y="822" text-anchor="middle" font-size="13" font-weight="600" fill="var(--fg)">RADOX</text>
+    <text x="180" y="840" text-anchor="middle" font-size="10" font-weight="600" fill="var(--fg)">12 V DC · 5 A</text>
+    <g font-size="9" font-weight="600" text-anchor="end"><text x="254" y="804" fill="var(--fg)">V+</text><text x="254" y="864" fill="var(--fg)">V−</text></g>
+    <!-- V+ por fusible al buck; capacitor entre +12 V y GND -->
+    <path d="M260 800 H290 M320 800 H380" stroke="var(--v12)" stroke-width="3" fill="none"/>
+    <rect x="290" y="793" width="30" height="14" rx="3" fill="var(--paper)" stroke="var(--fg)" stroke-width="2"/>
+    <text x="305" y="786" text-anchor="middle" font-size="9" fill="var(--muted)">fusible 5 A</text>
+    <circle cx="345" cy="800" r="4" fill="var(--v12)"/><circle cx="365" cy="800" r="4" fill="var(--v12)"/>
+    <path d="M345 800 V826 M345 834 V860" stroke="var(--fg)" stroke-width="2"/>
+    <path d="M335 826 H355 M335 834 H355" stroke="var(--fg)" stroke-width="3"/>
+    <text x="300" y="836" text-anchor="end" font-size="9" fill="var(--muted)">100 µF</text>
+    <use href="#f12u" x="365" y="800"/>
+    <path d="M260 860 H380" stroke="var(--gnd)" stroke-width="2.5"/>
+    <circle cx="345" cy="860" r="4" fill="var(--gnd)"/>
+    <use href="#gnd" x="300" y="860"/>
+    <!-- Buck XL4016 -->
+    <rect x="380" y="775" width="160" height="110" rx="6" fill="var(--pcb)"/>
+    <g font-size="9" font-weight="600" fill="var(--pcbtxt)">
+      <text x="386" y="804">IN+</text><text x="386" y="864">IN−</text>
+      <text x="534" y="804" text-anchor="end">OUT+</text><text x="534" y="864" text-anchor="end">OUT−</text>
+    </g>
+    <text x="460" y="828" text-anchor="middle" font-size="12" font-weight="600" fill="var(--pcbtxt)">XL4016 buck</text>
+    <text x="460" y="845" text-anchor="middle" font-size="10" fill="var(--pcbtxt)">12 V → 5.0 V</text>
+    <path d="M540 800 H570" stroke="var(--v5)" stroke-width="3"/><use href="#f5u" x="570" y="800"/>
+    <path d="M540 860 H570" stroke="var(--gnd)" stroke-width="2.5"/><use href="#gnd" x="570" y="860"/>
+
+    <text x="640" y="845" font-size="11" fill="var(--muted)">Punto = unión. Cruce sin punto = no conectado. Las banderas +5 V y +12 V son la misma red</text>
+    <text x="640" y="862" font-size="11" fill="var(--muted)">(salida del buck y salida de la fuente). Todos los ⏚ son el mismo GND común.</text>
+  </svg>
+  </div>
+  <div class="legend">
+    <span><i style="background:var(--acl)"></i>127 V AC</span>
+    <span><i style="background:var(--v12)"></i>+12 V</span>
+    <span><i style="background:var(--v5)"></i>+5 V (buck)</span>
+    <span><i style="background:var(--gnd)"></i>GND común</span>
+    <span><i style="background:var(--sig)"></i>Señal 3.3 V</span>
+    <span><i style="background:repeating-linear-gradient(90deg,var(--muted) 0 6px,transparent 6px 10px)"></i>Alternativa (webcam USB a la PC)</span>
+  </div>
+</div>
+
+<div class="grid">
+  <section class="sheet">
+    <h2>Tabla de pines</h2>
+    <div class="scroll">
+    <table>
+      <thead><tr><th>GPIO</th><th>Va a</th><th>Función</th></tr></thead>
+      <tbody>
+        <tr><td class="pin">GPIO26</td><td>AOD4184 PWM</td><td>PWM de los 2 ventiladores</td></tr>
+        <tr><td class="pin">GPIO23</td><td>Humidificador 1 · S</td><td>Cítrico · activo en bajo</td></tr>
+        <tr><td class="pin">GPIO22</td><td>Humidificador 2 · S</td><td>Mar · activo en bajo</td></tr>
+        <tr><td class="pin">GPIO33</td><td>Humidificador 3 · S</td><td>Humo · activo en bajo</td></tr>
+        <tr><td class="pin">GPIO25</td><td>Humidificador 4 · S</td><td>Humo · activo en bajo</td></tr>
+        <tr><td class="pin">GPIO13</td><td>ULN2003 IN1</td><td>Bobina A del paso a paso</td></tr>
+        <tr><td class="pin">GPIO12</td><td>ULN2003 IN2</td><td>Bobina B</td></tr>
+        <tr><td class="pin">GPIO14</td><td>ULN2003 IN3</td><td>Bobina C</td></tr>
+        <tr><td class="pin">GPIO27</td><td>ULN2003 IN4</td><td>Bobina D</td></tr>
+        <tr><td class="pin">GPIO21</td><td>Servo MG995 · naranja</td><td>PWM 50 Hz</td></tr>
+        <tr><td class="pin">GPIO17 (TX2)</td><td>ESP32-CAM · IO33 (RX)</td><td>UART2: red WiFi y órdenes a la cámara</td></tr>
+        <tr><td class="pin">GPIO16 (RX2)</td><td>ESP32-CAM · IO32 (TX)</td><td>UART2: estado de la cámara</td></tr>
+        <tr><td class="pin">GPIO2</td><td>LED azul de la placa</td><td>LED de estado</td></tr>
+        <tr><td class="pin">5V/VIN</td><td>+5 V del buck</td><td>Alimentación de la placa</td></tr>
+        <tr><td class="pin">GND</td><td>GND común</td><td>Referencia de todo</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <section class="sheet">
+    <h2>Consumo estimado</h2>
+    <div class="scroll">
+    <table>
+      <thead><tr><th>Carga en 5 V</th><th style="text-align:right">Normal</th><th style="text-align:right">Pico</th></tr></thead>
+      <tbody>
+        <tr><td>4 humidificadores (≈0.3 A c/u)</td><td class="num">1.20 A</td><td class="num">1.40 A</td></tr>
+        <tr><td>Servo</td><td class="num">0.30 A</td><td class="num">0.80 A</td></tr>
+        <tr><td>28BYJ-48 + ULN2003</td><td class="num">0.24 A</td><td class="num">0.30 A</td></tr>
+        <tr><td>ESP32 DevKit</td><td class="num">0.15 A</td><td class="num">0.30 A</td></tr>
+        <tr><td>ESP32-CAM (Wi-Fi + cámara)</td><td class="num">0.25 A</td><td class="num">0.50 A</td></tr>
+        <tr class="total"><td>Total 5 V</td><td class="num">2.2 A</td><td class="num">3.3 A</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+</div>
+</div>
+
+</body></html>

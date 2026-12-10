@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<!--
+============================================
+Proyecto:  BikeSafe - Sistema de vigilancia y alarma para bicicletas
+Archivo:   interfaz/index.html
+Objetivo:  Panel de monitoreo en tiempo real: estado de la vigilancia y sus
+           sensores, control remoto (comandos por Firestore), historial de
+           eventos, alertas y fotografias analizadas por la IA
+Equipo:    Oscar Sandoval Cabrera (23240457),
+           Diego Josue Talamantes Santiago (23240355)
+Materia:   Sistemas Programables - ISC TecNM Leon
+Semestre:  ago-dic-2026
+============================================
+Firebase en las DOS direcciones:
+  - ESCUCHA en tiempo real (onSnapshot) estado/actual, lecturas, alertas,
+    eventos, eventos_ia y comandos: cada cambio aparece solo, sin recargar.
+  - GUARDA los botones de control como documentos nuevos en "comandos".
+    El servidor Python los escucha (on_snapshot), los firma con HMAC y se
+    los manda a la ESP32 por MQTT. Aqui se ve en vivo si quedaron enviados.
+Uso: doble clic en INICIAR_DEMO.bat (o "python -m http.server 8000" en esta
+carpeta y abrir http://localhost:8000). Con ?demo=1 muestra datos de ejemplo.
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BikeSafe · Panel de monitoreo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231E293B'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23E2E8F0' stroke-width='2.2'/%3E%3Ccircle cx='16' cy='16' r='2.4' fill='%23E2E8F0'/%3E%3C/svg%3E">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --tinta:#1E293B; --tinta2:#334155; --texto:#1F2937; --suave:#64748B; --linea:#E2E8F0; --linea2:#CBD5E1;
+    --fondo:#F4F5F7; --panel:#FFFFFF; --acento:#2F4A6D; --acento-suave:#E8EDF4;
+    --ok:#2F6B4F; --ok-suave:#E6F0EA; --alerta:#9A3412; --alerta-suave:#FBEDE6; --aviso:#8A6A1F; --aviso-suave:#F6F0DF;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; background:var(--fondo); color:var(--texto); font-size:14px; line-height:1.45; }
+  svg.ic { width:16px; height:16px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+
+  /* Encabezado */
+  header { background:var(--tinta); color:#E2E8F0; border-bottom:3px solid var(--acento); }
+  .barra { max-width:1240px; margin:0 auto; padding:14px 24px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+  .marca { display:flex; align-items:center; gap:12px; }
+  .marca svg { width:38px; height:38px; }
+  .marca h1 { margin:0; font-size:18px; font-weight:600; letter-spacing:.01em; color:#F8FAFC; }
+  .marca p { margin:1px 0 0; font-size:12px; color:#94A3B8; }
+  .indicadores { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .ind { display:inline-flex; align-items:center; gap:6px; font-size:12px; padding:5px 10px; border:1px solid #475569; border-radius:4px; color:#CBD5E1; white-space:nowrap; }
+  .ind::before { content:""; width:7px; height:7px; border-radius:50%; background:#64748B; }
+  .ind.bien::before { background:#4ADE80; } .ind.mal::before { background:#F87171; } .ind.neutro::before { background:#94A3B8; }
+  .btn-sesion { font:inherit; font-size:12px; padding:5px 12px; border-radius:4px; border:1px solid #64748B; background:transparent; color:#E2E8F0; cursor:pointer; }
+  .btn-sesion:hover { background:#334155; }
+
+  main { max-width:1240px; margin:0 auto; padding:22px 24px 8px; display:grid; gap:16px; grid-template-columns:repeat(12,1fr); }
+  .card { background:var(--panel); border:1px solid var(--linea); border-radius:6px; padding:16px 18px; }
+  .card h2 { margin:0 0 12px; font-size:12px; font-weight:600; color:var(--suave); text-transform:uppercase; letter-spacing:.08em; display:flex; align-items:center; gap:8px; }
+  .card h2 .num { font-family:var(--mono); color:var(--acento); font-weight:600; }
+  .s3 { grid-column:span 3; } .s4 { grid-column:span 4; } .s5 { grid-column:span 5; } .s7 { grid-column:span 7; } .s12 { grid-column:span 12; }
+  @media (max-width:1000px){ .s3,.s4,.s5,.s7 { grid-column:span 6; } }
+  @media (max-width:640px){ .s3,.s4,.s5,.s7 { grid-column:span 12; } }
+
+  /* Indicadores principales */
+  .kpi { display:flex; flex-direction:column; gap:4px; }
+  .kpi .valor { font-size:26px; font-weight:600; color:var(--tinta); font-variant-numeric:tabular-nums; }
+  .kpi .unidad { font-size:13px; color:var(--suave); font-weight:400; margin-left:3px; }
+  .sub { font-size:12px; color:var(--suave); }
+  .estado-fila { display:flex; align-items:center; gap:12px; }
+  .estado-txt { font-size:24px; font-weight:700; letter-spacing:.04em; }
+  .DESARMADO { color:var(--ok); } .VIGILANDO { color:var(--acento); } .ALARMA { color:var(--alerta); }
+  .leds { display:inline-flex; gap:5px; padding:5px 7px; border:1px solid var(--linea); border-radius:4px; background:#F8FAFC; }
+  .leds span { width:11px; height:11px; border-radius:50%; background:#E2E8F0; border:1px solid var(--linea2); }
+  .leds .v.on { background:#3E9E6B; border-color:#2F6B4F; } .leds .r.on { background:#C2410C; border-color:#9A3412; }
+  .etq { display:inline-block; font-size:11px; font-weight:600; letter-spacing:.04em; padding:2px 7px; border-radius:3px; border:1px solid var(--linea2); color:var(--tinta2); background:#F8FAFC; text-transform:uppercase; }
+  .etq.ok { color:var(--ok); border-color:#B7D3C3; background:var(--ok-suave); }
+  .etq.mal { color:var(--alerta); border-color:#EBC2AE; background:var(--alerta-suave); }
+  .etq.aviso { color:var(--aviso); border-color:#E3D3A6; background:var(--aviso-suave); }
+  .etq.info { color:var(--acento); border-color:#C7D3E3; background:var(--acento-suave); }
+
+  #aviso { grid-column:span 12; background:#FFFBEB; border:1px solid #E7D7A8; border-left:4px solid var(--aviso); color:#5C4813; border-radius:4px; padding:11px 14px; display:none; }
+
+  /* Tablas */
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th { text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--suave); font-weight:600; padding:7px 8px; border-bottom:1px solid var(--linea2); background:#F8FAFC; position:sticky; top:0; }
+  td { padding:7px 8px; border-bottom:1px solid var(--linea); vertical-align:top; }
+  td.h { font-family:var(--mono); font-size:12px; color:var(--suave); white-space:nowrap; }
+  .vacio { color:var(--suave); font-size:13px; font-style:italic; }
+  .scroll { max-height:300px; overflow:auto; border:1px solid var(--linea); border-radius:4px; }
+
+  /* Control remoto */
+  .botones { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .botones button { font:inherit; font-size:13px; font-weight:600; display:flex; align-items:center; justify-content:center; gap:7px; padding:10px 8px; border-radius:4px; border:1px solid var(--linea2); background:#fff; color:var(--tinta); cursor:pointer; }
+  .botones button:hover:not(:disabled) { background:var(--acento-suave); border-color:#9FB2CB; }
+  .botones button.primario { background:var(--acento); color:#fff; border-color:var(--acento); }
+  .botones button.primario:hover:not(:disabled) { background:#253B57; }
+  .botones button:disabled { opacity:.45; cursor:not-allowed; }
+  .nota { font-size:12px; color:var(--suave); margin:12px 0 10px; padding-left:10px; border-left:2px solid var(--linea2); }
+  #confirmar { display:none; margin-top:10px; padding:11px 12px; border-radius:4px; background:var(--alerta-suave); border:1px solid #EBC2AE; font-size:13px; }
+  #confirmar button { font:inherit; font-size:12px; padding:6px 12px; border-radius:4px; border:1px solid var(--linea2); background:#fff; cursor:pointer; }
+  #confirmar button.peligro { background:var(--alerta); border-color:var(--alerta); color:#fff; }
+
+  /* Fotos */
+  .fotos { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:12px; }
+  figure.foto { margin:0; border:1px solid var(--linea); border-radius:4px; overflow:hidden; background:#fff; }
+  figure.foto img { width:100%; display:block; aspect-ratio:4/3; object-fit:cover; background:#0F172A; }
+  figure.foto figcaption { padding:8px 10px; font-size:12px; color:var(--tinta2); display:flex; flex-direction:column; gap:4px; }
+  figure.foto .meta { font-family:var(--mono); font-size:11px; color:var(--suave); }
+
+  footer { max-width:1240px; margin:0 auto; padding:14px 24px 28px; font-size:12px; color:var(--suave); display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; border-top:1px solid var(--linea); }
+</style>
+</head>
+<body>
+<!-- Iconos (trazo, estilo uniforme) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-escudo" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+  <symbol id="i-apagar" viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 7.5a8 8 0 1 0 11.4 0"/></symbol>
+  <symbol id="i-camara" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+  <symbol id="i-silencio" viewBox="0 0 24 24"><path d="M6 9H3v6h3l5 4V5z"/><path d="M16 9l5 6M21 9l-5 6"/></symbol>
+  <symbol id="i-ubicar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+  <symbol id="i-sonido" viewBox="0 0 24 24"><path d="M6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
+  <symbol id="i-estado" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 15l3-3 3 2 4-5"/></symbol>
+  <symbol id="i-caja" viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/></symbol>
+  <symbol id="i-onda" viewBox="0 0 24 24"><path d="M2 12h3l2-6 4 12 3-9 2 3h6"/></symbol>
+  <symbol id="i-eje" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/><path d="M8 8l8 8"/></symbol>
+  <symbol id="i-red" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M12 7v5M12 12l-6 5M12 12l6 5"/></symbol>
+  <symbol id="i-control" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></symbol>
+  <symbol id="i-grafica" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></symbol>
+  <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></symbol>
+  <symbol id="i-lista" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></symbol>
+  <symbol id="i-imagen" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></symbol>
+</svg>
+
+<header>
+  <div class="barra">
+    <div class="marca">
+      <!-- Logotipo BikeSafe: rueda + escudo -->
+      <svg viewBox="0 0 40 40" aria-label="BikeSafe">
+        <rect x="1" y="1" width="38" height="38" rx="8" fill="#2F4A6D"/>
+        <circle cx="20" cy="20" r="11" fill="none" stroke="#E2E8F0" stroke-width="2"/>
+        <path d="M20 9v22M9 20h22M12.2 12.2l15.6 15.6M27.8 12.2L12.2 27.8" stroke="#E2E8F0" stroke-width=".9" opacity=".55"/>
+        <path d="M20 14.5l5 2v3.8c0 3-2 5.1-5 6.1-3-1-5-3.1-5-6.1v-3.8z" fill="#1E293B" stroke="#E2E8F0" stroke-width="1.4"/>
+      </svg>
+      <div>
+        <h1>BikeSafe · Panel de monitoreo</h1>
+        <p>Sistema de vigilancia y alarma para bicicletas · Equipo 13 · Sistemas Programables · TecNM Campus León</p>
+      </div>
+    </div>
+    <div class="indicadores">
+      <span id="conexion" class="ind neutro">Conectando</span>
+      <span id="placa" class="ind neutro">ESP32: —</span>
+      <span id="servidor" class="ind neutro">Servidor IA: —</span>
+      <button id="sesion" class="btn-sesion" style="display:none"></button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div id="aviso"></div>
+
+  <section class="card s3"><h2><span class="num">01</span><svg class="ic"><use href="#i-estado"/></svg>Estado del sistema</h2>
+    <div class="kpi"><div class="estado-fila"><span id="estado" class="estado-txt">—</span><span class="leds" id="leds" title="Indicador LED (verde / rojo)"><span class="v"></span><span class="r"></span></span></div>
+    <div class="sub" id="actualizado">Sin datos</div></div></section>
+  <section class="card s3"><h2><span class="num">02</span><svg class="ic"><use href="#i-caja"/></svg>Caja y cámara</h2>
+    <div class="kpi"><div>Tapa: <span id="tapa" class="etq">—</span></div><div>Obturador: <span id="obturador" class="etq">—</span></div>
+    <div class="sub">Reed switch (GPIO15) · servo SG90 (GPIO13)</div></div></section>
+  <section class="card s3"><h2><span class="num">03</span><svg class="ic"><use href="#i-onda"/></svg>Distancia</h2>
+    <div class="kpi"><div class="valor"><span id="distancia">—</span><span class="unidad">cm</span></div><div class="sub">HC-SR04 · presencia si &lt; 50 cm durante 3 s</div></div></section>
+  <section class="card s3"><h2><span class="num">04</span><svg class="ic"><use href="#i-eje"/></svg>Movimiento</h2>
+    <div class="kpi"><div class="valor"><span id="movimiento">—</span><span class="unidad">g</span></div><div class="sub">MPU6050 · inclinación <span id="inclinacion">—</span>°</div></div></section>
+
+  <section class="card s5"><h2><span class="num">05</span><svg class="ic"><use href="#i-control"/></svg>Control remoto</h2>
+    <div class="botones">
+      <button data-cmd="armar" class="primario"><svg class="ic"><use href="#i-escudo"/></svg>Armar</button>
+      <button data-cmd="desarmar"><svg class="ic"><use href="#i-apagar"/></svg>Desarmar</button>
+      <button data-cmd="foto"><svg class="ic"><use href="#i-camara"/></svg>Fotografía</button>
+      <button data-cmd="silenciar"><svg class="ic"><use href="#i-silencio"/></svg>Silenciar</button>
+      <button data-cmd="buscar"><svg class="ic"><use href="#i-ubicar"/></svg>Localizar</button>
+      <button data-cmd="pitido" title="Prueba del actuador: buzzer"><svg class="ic"><use href="#i-sonido"/></svg>Prueba buzzer</button>
+    </div>
+    <div id="confirmar">¿Confirmas que deseas <b>desarmar</b> la vigilancia? El propietario recibirá una notificación por Telegram.
+      <div style="margin-top:9px;display:flex;gap:8px"><button class="peligro" id="si-desarmar">Desarmar</button><button id="no-desarmar">Cancelar</button></div></div>
+    <p class="nota">Cada acción crea un documento en Firestore. El servidor lo recibe en tiempo real, lo firma (HMAC-SHA256) y lo publica a la ESP32, que decide y notifica por Telegram.</p>
+    <div class="scroll" style="max-height:190px"><table><thead><tr><th>Hora</th><th>Comando</th><th>Usuario</th><th>Estado</th></tr></thead><tbody id="comandos"><tr><td colspan="4" class="vacio">Sin comandos</td></tr></tbody></table></div>
+  </section>
+  <section class="card s7"><h2><span class="num">06</span><svg class="ic"><use href="#i-grafica"/></svg>Histórico de sensores</h2><canvas id="grafica" height="170"></canvas></section>
+
+  <section class="card s5"><h2><span class="num">07</span><svg class="ic"><use href="#i-alerta"/></svg>Alertas recientes</h2><div class="scroll"><table><thead><tr><th>Hora</th><th>Nivel</th><th>Descripción</th></tr></thead><tbody id="alertas"><tr><td colspan="3" class="vacio">Sin alertas</td></tr></tbody></table></div></section>
+  <section class="card s7"><h2><span class="num">08</span><svg class="ic"><use href="#i-lista"/></svg>Bitácora de eventos</h2><div class="scroll"><table><thead><tr><th>Hora</th><th>Tipo</th><th>Detalle</th><th>Origen</th></tr></thead><tbody id="eventos"><tr><td colspan="4" class="vacio">Sin eventos</td></tr></tbody></table></div></section>
+
+  <section class="card s12"><h2><span class="num">09</span><svg class="ic"><use href="#i-imagen"/></svg>Fotografías analizadas · YOLOv5s (COCO, clase persona)</h2>
+    <div class="sub" style="margin:-4px 0 12px">Última inferencia: <b id="ultima_ia">—</b> · <span id="ultima_alerta">sin alertas</span>. La IA solo informa; la decisión de alarma se toma en la ESP32.</div>
+    <div class="fotos" id="fotos"><span class="vacio">Todavía no hay fotografías</span></div></section>
+</main>
+<footer>
+  <span>Datos en tiempo real desde Cloud Firestore · acceso restringido a los integrantes del equipo</span>
+  <span>Oscar Sandoval Cabrera · Diego Josué Talamantes Santiago · ago–dic 2026</span>
+</footer>
+
+<script type="module">
+import { firebaseConfig } from "./firebase-config.js";
+
+const $ = (id) => document.getElementById(id);
+const hora = (d) => d ? d.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }) : "—";
+const fmt = (v, n = 1) => (v === null || v === undefined || isNaN(v)) ? "—" : Number(v).toFixed(n);
+// Todo lo que viene de la base se muestra como TEXTO (nunca como HTML)
+const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// Con dos LEDs, la ESP32 traduce cada color a verde / rojo / ambos
+const LEDS = { verde: [1, 0], azul: [1, 0], cian: [1, 0], rojo: [0, 1], morado: [0, 1], amarillo: [1, 1], blanco: [1, 1], apagado: [0, 0] };
+const TIPO = { estado: "Estado", comando: "Comando", conexion: "Conexión", tapa: "Tapa", rfid: "RFID", lazo: "Cable" };
+const NOMBRE_CMD = { armar: "Armar", desarmar: "Desarmar", foto: "Fotografía", silenciar: "Silenciar", buscar: "Localizar", pitido: "Prueba buzzer", led_prueba: "Prueba LED" };
+const CLASE_CMD = { enviado: "ok", pendiente: "aviso", caducado: "mal", rechazado: "mal" };
+
+const grafica = !window.Chart ? null : new Chart($("grafica"), {
+  type: "line",
+  data: { labels: [], datasets: [
+    { label: "Distancia (cm)", data: [], borderColor: "#2F4A6D", backgroundColor: "#2F4A6D", yAxisID: "y", tension: .25, pointRadius: 0, borderWidth: 1.8 },
+    { label: "Movimiento (g)", data: [], borderColor: "#B07D2B", backgroundColor: "#B07D2B", yAxisID: "y1", tension: .25, pointRadius: 0, borderWidth: 1.6 },
+    { label: "Inclinación (°)", data: [], borderColor: "#94A3B8", backgroundColor: "#94A3B8", yAxisID: "y2", tension: .25, pointRadius: 0, borderWidth: 1.4, borderDash: [4, 3], hidden: true },
+  ]},
+  options: { animation: false, interaction: { mode: "index", intersect: false },
+    plugins: { legend: { labels: { boxWidth: 12, boxHeight: 2, color: "#475569", font: { size: 12 } } } },
+    scales: { x: { ticks: { color: "#64748B", maxTicksLimit: 8, font: { size: 11 } }, grid: { color: "#EEF1F5" } },
+              y: { position: "left", title: { display: true, text: "cm", color: "#64748B" }, beginAtZero: true, ticks: { color: "#64748B" }, grid: { color: "#EEF1F5" } },
+              y1: { position: "right", title: { display: true, text: "g", color: "#64748B" }, beginAtZero: true, ticks: { color: "#64748B" }, grid: { drawOnChartArea: false } },
+              y2: { display: false, beginAtZero: true } } },
+});
+
+// ---------- pintar ----------
+let ultimoDato = null, conexionPlaca = null;
+function indicador(el, texto, clase) { el.textContent = texto; el.className = "ind " + clase; }
+function pintarEstado(e) {
+  $("estado").textContent = e.estado || "—";
+  $("estado").className = "estado-txt " + (e.estado || "");
+  const [v, r] = LEDS[e.luz] || [0, 0];
+  $("leds").querySelector(".v").className = "v" + (v ? " on" : "");
+  $("leds").querySelector(".r").className = "r" + (r ? " on" : "");
+  $("obturador").textContent = e.obturador ? (e.obturador === "TAPADA" ? "Cerrado" : "Abierto") : "—";
+  $("obturador").className = "etq " + (e.obturador === "TAPADA" ? "info" : e.obturador ? "ok" : "");
+  $("tapa").textContent = e.tapa ? (e.tapa === "ABIERTA" ? "Abierta" : "Cerrada") : "—";
+  $("tapa").className = "etq " + (e.tapa === "ABIERTA" ? "mal" : e.tapa ? "ok" : "");
+  $("distancia").textContent = fmt(e.distancia);
+  $("movimiento").textContent = fmt(e.movimiento, 2);
+  $("inclinacion").textContent = fmt(e.inclinacion);
+  $("ultima_ia").textContent = e.ultima_ia ? `${e.ultima_ia === "persona" ? "persona" : "sin persona"} (${fmt((e.ultima_confianza || 0) * 100, 0)} %)` : "—";
+  $("ultima_alerta").textContent = e.ultima_alerta || "sin alertas";
+  $("actualizado").textContent = "Actualizado a las " + hora(e.actualizado);
+  conexionPlaca = e.conexion || null;
+  indicador($("servidor"), "Servidor IA: " + (e.servidor === "online" ? "en línea" : e.servidor === "offline" ? "fuera de línea" : "—"),
+            e.servidor === "online" ? "bien" : e.servidor === "offline" ? "mal" : "neutro");
+  pintarPlaca();
+}
+function pintarPlaca() {          // se llama cada segundo
+  const p = $("placa");
+  if (conexionPlaca === "offline") return indicador(p, "ESP32: desconectada", "mal");
+  if (!ultimoDato) return indicador(p, "ESP32: sin datos", "neutro");
+  const s = Math.round((Date.now() - ultimoDato.getTime()) / 1000);
+  const vivo = s < 20;
+  indicador(p, vivo ? `ESP32: en línea · ${Math.max(s, 0)} s` : `ESP32: sin datos desde hace ${s < 120 ? s + " s" : Math.round(s / 60) + " min"}`, vivo ? "bien" : "mal");
+}
+setInterval(pintarPlaca, 1000);
+function pintarLecturas(lista) {          // lista: de la mas vieja a la mas nueva
+  if (lista.length) ultimoDato = lista[lista.length - 1].ts;
+  if (!grafica) return;                   // sin internet no carga Chart.js
+  grafica.data.labels = lista.map((l) => hora(l.ts));
+  grafica.data.datasets[0].data = lista.map((l) => l.distancia);
+  grafica.data.datasets[1].data = lista.map((l) => l.movimiento);
+  grafica.data.datasets[2].data = lista.map((l) => l.inclinacion);
+  grafica.update();
+}
+function nivelAlerta(t) {
+  if (/ROBO/.test(t)) return ['<span class="etq mal">Robo</span>', t.replace(/^ROBO:\s*/, "")];
+  if (/^IA/.test(t)) return ['<span class="etq info">IA</span>', t.replace(/^IA:\s*/, "")];
+  if (/PRESENCIA|cerca/i.test(t)) return ['<span class="etq aviso">Presencia</span>', t.replace(/^PRESENCIA:\s*/, "")];
+  return ['<span class="etq aviso">Aviso</span>', t.replace(/^AVISO:\s*/, "")];
+}
+function pintarAlertas(lista) {
+  $("alertas").innerHTML = lista.length ? lista.map((a) => { const [n, d] = nivelAlerta(a.texto || "");
+    return `<tr><td class="h">${hora(a.ts)}</td><td>${n}</td><td>${esc(d)}</td></tr>`; }).join("") : '<tr><td colspan="3" class="vacio">Sin alertas</td></tr>';
+}
+function pintarEventos(lista) {
+  $("eventos").innerHTML = lista.length ? lista.map((e) =>
+    `<tr><td class="h">${hora(e.ts)}</td><td><span class="etq">${esc(TIPO[e.tipo] || e.tipo)}</span></td><td>${esc(e.detalle)}</td><td>${esc(e.origen || "—")}</td></tr>`).join("") : '<tr><td colspan="4" class="vacio">Sin eventos</td></tr>';
+}
+function pintarComandos(lista) {
+  $("comandos").innerHTML = lista.length ? lista.map((c) =>
+    `<tr><td class="h">${hora(c.creado)}</td><td>${esc(NOMBRE_CMD[c.cmd] || c.cmd)}</td><td>${esc(c.nombre || "—")}</td><td><span class="etq ${CLASE_CMD[c.estado] || ""}" title="${esc(c.nota || "")}">${esc(c.estado)}</span></td></tr>`).join("") : '<tr><td colspan="4" class="vacio">Sin comandos</td></tr>';
+}
+function pintarFotos(lista) {
+  $("fotos").innerHTML = lista.length ? lista.map((f) => `
+    <figure class="foto">
+      ${f.imagen ? `<img src="data:image/jpeg;base64,${esc(f.imagen)}" alt="Fotografía analizada">` : '<img alt="">'}
+      <figcaption><span><span class="etq ${f.deteccion === "persona" ? "mal" : "ok"}">${f.deteccion === "persona" ? `Persona${f.personas > 1 ? " ×" + f.personas : ""}` : "Sin persona"} · ${fmt(f.confianza * 100, 0)} %</span></span>
+      <span>${esc(f.nivel || "")}${f.motivo ? " — " + esc(f.motivo) : ""}</span>
+      <span class="meta">${esc(f.modelo || "")} · ${hora(f.ts)}</span></figcaption>
+    </figure>`).join("") : '<span class="vacio">Todavía no hay fotografías</span>';
+}
+function aviso(texto) { $("aviso").style.display = "block"; $("aviso").textContent = texto; }
+
+// ---------- botones de control ----------
+let enviar = null;                        // se define en vivo o en demo
+document.querySelectorAll("[data-cmd]").forEach((b) => b.onclick = () => {
+  if (b.dataset.cmd === "desarmar") { $("confirmar").style.display = "block"; return; }
+  enviar && enviar(b.dataset.cmd);
+});
+$("si-desarmar").onclick = () => { $("confirmar").style.display = "none"; enviar && enviar("desarmar"); };
+$("no-desarmar").onclick = () => { $("confirmar").style.display = "none"; };
+const botonesActivos = (si) => document.querySelectorAll("[data-cmd]").forEach((b) => b.disabled = !si);
+botonesActivos(false);
+
+// ---------- modo demo (sin Firebase) ----------
+// Foto real de su camara (GC0308) ya analizada por servidor/ia/detector.py
+const FOTO_DEMO = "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";
+function demo() {
+  indicador($("conexion"), "Modo demostración", "neutro");
+  const ahora = Date.now(), ts = (s) => new Date(ahora - s * 1000);
+  const lect = Array.from({ length: 30 }, (_, i) => ({ ts: ts((30 - i) * 5),
+    distancia: i > 22 ? 25 + Math.random() * 10 : 120 + Math.random() * 30, movimiento: i === 25 ? 0.42 : Math.random() * 0.06, inclinacion: Math.random() * 2 }));
+  pintarLecturas(lect);
+  const estado = { estado: "VIGILANDO", luz: "verde", obturador: "DESTAPADA", tapa: "CERRADA", distancia: 28.4, movimiento: 0.03, inclinacion: 1.2, ultima_ia: "persona",
+                   ultima_confianza: 0.63, ultima_alerta: "IA: persona junto a la bici (63%)", actualizado: new Date(), conexion: "online", servidor: "online" };
+  pintarEstado(estado);
+  pintarAlertas([{ ts: ts(5), texto: "IA: persona junto a la bici (63%)" }, { ts: ts(9), texto: "PRESENCIA: Alguien a 28 cm" },
+                 { ts: ts(40), texto: "AVISO: Movimiento (1 de 4)" }, { ts: ts(300), texto: "ROBO: Abrieron la caja de BikeSafe" }]);
+  const eventos = [{ ts: ts(60), tipo: "estado", detalle: "DESARMADO -> VIGILANDO", origen: "tarjeta" }, { ts: ts(90), tipo: "rfid", detalle: "tarjeta desconocida A3931A1C", origen: "" },
+                   { ts: ts(120), tipo: "conexion", detalle: "ESP32 online", origen: "broker" }];
+  pintarEventos(eventos);
+  const comandos = [];
+  pintarComandos(comandos);
+  pintarFotos([{ deteccion: "persona", personas: 1, confianza: 0.63, nivel: "PRESENCIA", motivo: "Alguien a 28 cm", modelo: "yolov5s-coco", ts: ts(5), imagen: FOTO_DEMO },
+               { deteccion: "sin_persona", personas: 0, confianza: 0.0, nivel: "AVISO", motivo: "Movimiento (1 de 4)", modelo: "yolov5s-coco", ts: ts(40) }]);
+  botonesActivos(true);
+  enviar = (cmd) => {                     // simula servidor + ESP32
+    const c = { cmd, nombre: "Demostración", estado: "pendiente", creado: new Date() };
+    comandos.unshift(c); pintarComandos(comandos.slice(0, 6));
+    setTimeout(() => {
+      c.estado = "enviado"; pintarComandos(comandos.slice(0, 6));
+      if (cmd === "desarmar") Object.assign(estado, { estado: "DESARMADO", luz: "verde", obturador: "TAPADA" });
+      if (cmd === "armar") Object.assign(estado, { estado: "VIGILANDO", luz: "verde", obturador: "DESTAPADA" });
+      eventos.unshift({ ts: new Date(), tipo: "comando", detalle: cmd, origen: "dashboard: Demostración" }); pintarEventos(eventos);
+      estado.actualizado = new Date(); pintarEstado(estado);
+    }, 700);
+  };
+}
+
+// ---------- Firebase en tiempo real ----------
+async function enVivo() {
+  const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+  const { getFirestore, doc, collection, query, orderBy, limit, onSnapshot, addDoc, serverTimestamp } =
+    await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+  const { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } =
+    await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js");
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+  const auth = getAuth(app);
+  const raiz = ["proyectos", "bikesafe"];
+  const fecha = (x) => (x && x.toDate) ? x.toDate() : x;
+  const ultimos = (col, n, campo = "ts") => query(collection(db, ...raiz, col), orderBy(campo, "desc"), limit(n));
+  const datos = (snap) => snap.docs.map((d) => { const v = d.data(); return { ...v, ts: fecha(v.ts), creado: fecha(v.creado) }; });
+  let cancelar = [];
+
+  // Solo los integrantes del equipo pueden ver los datos y mandar
+  // comandos (reglas de Firestore por UID). Nada es publico.
+  onAuthStateChanged(auth, (usuario) => {
+    cancelar.forEach((f) => f()); cancelar = [];
+    const boton = $("sesion");
+    boton.style.display = "inline-block";
+    if (!usuario) {
+      indicador($("conexion"), "Sin sesión", "neutro");
+      botonesActivos(false); enviar = null;
+      boton.textContent = "Iniciar sesión con Google";
+      boton.onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch((e) => aviso("No se pudo iniciar sesión: " + e.message));
+      aviso("Inicie sesión con la cuenta de Google de un integrante del equipo para consultar el panel. Los datos y las fotografías son privados.");
+      return;
+    }
+    $("aviso").style.display = "none";
+    boton.textContent = "Cerrar sesión · " + (usuario.displayName || usuario.email);
+    boton.onclick = () => signOut(auth);
+    const error = (e) => {
+      indicador($("conexion"), "Sin permiso", "mal");
+      aviso(e.code === "permission-denied"
+        ? "Esta cuenta no tiene permiso de lectura. Para agregarla a las reglas de Firestore, comparta este UID con el administrador del proyecto: " + usuario.uid
+        : "No fue posible leer Firestore: " + e.message);
+    };
+    // ESCUCHAR: cada onSnapshot se dispara solo cuando cambia algo
+    cancelar.push(onSnapshot(doc(db, ...raiz, "estado", "actual"), (s) => {
+      indicador($("conexion"), "En vivo · Firestore", "bien");
+      if (s.exists()) { const v = s.data(); pintarEstado({ ...v, actualizado: fecha(v.actualizado) }); }
+    }, error));
+    cancelar.push(onSnapshot(ultimos("lecturas", 40), (s) => pintarLecturas(datos(s).reverse()), error));
+    cancelar.push(onSnapshot(ultimos("alertas", 15), (s) => pintarAlertas(datos(s)), error));
+    cancelar.push(onSnapshot(ultimos("eventos", 20), (s) => pintarEventos(datos(s)), error));
+    cancelar.push(onSnapshot(ultimos("eventos_ia", 8), (s) => pintarFotos(datos(s)), error));
+    cancelar.push(onSnapshot(ultimos("comandos", 6, "creado"), (s) => pintarComandos(datos(s)), error));
+    // GUARDAR: los botones crean un comando "pendiente"
+    botonesActivos(true);
+    enviar = async (cmd) => {
+      try {
+        await addDoc(collection(db, ...raiz, "comandos"), { cmd, estado: "pendiente", uid: usuario.uid,
+          nombre: (usuario.displayName || usuario.email || "").slice(0, 59), creado: serverTimestamp() });
+      } catch (e) { aviso("No se pudo enviar el comando: " + e.message); }
+    };
+  });
+}
+
+const sinConfig = firebaseConfig.projectId === "PEGA_AQUI";
+if (new URLSearchParams(location.search).has("demo")) {
+  demo();
+} else if (sinConfig) {
+  demo();
+  aviso("Falta completar interfaz/firebase-config.js con los datos del proyecto de Firebase. Mientras tanto se muestran datos de ejemplo.");
+} else {
+  enVivo().catch((e) => { aviso("No fue posible cargar Firebase: " + e.message); });
+}
+</script>
+</body>
+</html>

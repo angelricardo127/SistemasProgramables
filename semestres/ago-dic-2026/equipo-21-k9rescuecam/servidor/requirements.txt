@@ -1,0 +1,16 @@
+# ============================================
+# Proyecto: K9-Locate & Care (K9 Rescue Cam)
+# Archivo:   requirements.txt
+# Objetivo: Dependencias de Python para el servidor Flask, la IA con OpenCV y la comunicación MQTT/HTTP
+# Equipo: Monserrat Lagos Guerrero (23240348), Ian Alberto Vargas Martínez (23240371)
+# Materia: Sistemas Programables — ISC TecNM León
+# Semestre: ago-dic-2026
+# ============================================
+
+flask>=3.0.0
+flask-cors>=4.0.0
+opencv-contrib-python>=4.8.0
+numpy>=1.24.0
+requests>=2.31.0
+paho-mqtt>=2.0.0
+numpy

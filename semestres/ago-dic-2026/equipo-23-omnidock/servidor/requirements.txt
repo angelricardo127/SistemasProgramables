@@ -1,0 +1,6 @@
+# Servidor de OmniDock (Python 3.10 o más nuevo). Instalar con:
+#   python -m pip install -r requirements.txt
+paho-mqtt>=1.6,<3
+opencv-python>=4.8
+numpy>=1.24
+firebase-admin>=6.0

@@ -1,0 +1,15 @@
+# Dataset de Reconocimiento Facial (Instrucciones de Generación)
+
+En esta carpeta se guardan localmente las imágenes de las personas que la IA debe reconocer. Por privacidad de datos biométricos, las fotografías no se suben al repositorio.
+
+¿Cómo generar el dataset localmente?
+
+1. Enciende la ESP32-CAM y verifica su IP local (ejemplo: http://192.168.137.218:8080/foto).
+2. Instala las dependencias desde la carpeta servidor/:
+   pip install -r requirements.txt
+3. Ejecuta el script de captura ubicado en servidor/IA/:
+   python capturar_rostros.py
+4. Sigue las instrucciones en consola para escribir el nombre de la persona (por ejemplo: Pepe) y capturar entre 25 y 30 fotografías mirando a la cámara en distintos ángulos e iluminación.
+5. Las imágenes se guardarán localmente en:
+   servidor/IA/dataset/Pepe/
+6. Al ejecutar el servidor (python mqtt_bridge.py o python servidor_ia.py), los modelos YuNet (face_detection_yunet_2023mar.onnx) y SFace (face_recognition_sface_2021dec.onnx) se descargan automáticamente y generan las firmas biométricas en memoria sin necesidad de entrenar archivos .xml.

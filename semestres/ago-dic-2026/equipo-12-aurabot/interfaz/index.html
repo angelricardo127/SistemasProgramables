@@ -1,0 +1,64 @@
+<!--
+============================================
+Proyecto:  AuraBot — Asistente Interactivo de Escritorio
+Archivo:   index.html
+Objetivo:  Estructura principal del dashboard web para monitoreo en tiempo real
+Equipo:    Sandoval Cuevas Pedro (23240325), Taboada Ramírez Salvador (23240999), Barroso Garcia Braulio Axel (23240327)
+Materia:   Sistemas Programables — ISC TecNM León
+Semestre:  ago-dic-2026
+============================================
+-->
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AuraBot // Centro de Mando</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="brand">
+                <h1>AuraBot // Panel de Monitoreo</h1>
+                <span>SISTEMA DE TELEMETRÍA Y PRESENCIA EN TIEMPO REAL</span>
+            </div>
+            <div id="status-badge" class="status-badge">
+                <span class="status-dot"></span>
+                <span id="estado">Offline</span>
+            </div>
+        </header>
+
+        <section class="panel">
+            <h2 class="panel-title">Telemetría y Presencia en Tiempo Real</h2>
+            <div class="telemetry-grid">
+                <div class="metric-card">
+                    <div class="metric-label">Usuario Detectado</div>
+                    <div id="usuario" class="metric-value">--</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Distancia</div>
+                    <div id="dist" class="metric-value">-- cm</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Nivel de Luz</div>
+                    <div id="luz" class="metric-value">-- %</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Sensor PIR</div>
+                    <div id="pir" class="metric-value">--</div>
+                </div>
+            </div>
+        </section>
+
+        <section class="panel">
+            <h2 class="panel-title">Registro de Alertas (IA)</h2>
+            <ul id="lista-alertas" class="log-list">
+                <li>Esperando conexión con Firebase...</li>
+            </ul>
+        </section>
+    </div>
+
+    <script type="module" src="app.js"></script>
+</body>
+</html>

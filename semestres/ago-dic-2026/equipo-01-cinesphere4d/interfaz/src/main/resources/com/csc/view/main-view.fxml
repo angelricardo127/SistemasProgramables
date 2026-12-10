@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- ============================================
+     Proyecto:  cineSphere4D
+     Archivo:   interfaz/src/main/resources/com/csc/view/main-view.fxml
+     Objetivo:  Estructura de la ventana principal: paleta, reproductor, línea de tiempo, propiedades y vista de actuadores
+     Equipo:    Equipo 01
+                - Aguirre García Gabriel Enrique — 23240414
+                - Becerra Godinez Cristofer Haret — 23240370
+                - Ramos López Héctor Daniel — 23240423
+     Materia:   Sistemas Programables — ISC TecNM León
+     Semestre:  ago-dic-2026
+     ============================================ -->
+
+<?import com.csc.view.ActuatorView?>
+<?import com.csc.view.EffectInspector?>
+<?import com.csc.view.EffectPalette?>
+<?import com.csc.view.TimelineView?>
+<?import com.csc.view.VideoPlayerView?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.SplitPane?>
+<?import javafx.scene.control.Tooltip?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.csc.controller.MainController"
+            styleClass="main-view">
+
+    <!-- Cabecera: logo, conexión con el ESP32 y acciones -->
+    <top>
+        <HBox styleClass="app-header" alignment="CENTER_LEFT" spacing="12">
+            <FontIcon iconLiteral="bi-camera-reels" styleClass="app-logo"/>
+            <VBox alignment="CENTER_LEFT" minWidth="-Infinity">
+                <Label text="CineSphere" styleClass="app-title"/>
+                <Label text="Configurador de efectos" styleClass="app-subtitle"/>
+            </VBox>
+            <Region HBox.hgrow="ALWAYS"/>
+
+            <HBox styleClass="connection-bar" alignment="CENTER_LEFT" spacing="8">
+                <Label fx:id="connectionStateLabel" styleClass="connection-state">
+                    <graphic><FontIcon fx:id="connectionIcon" iconLiteral="bi-wifi-off"/></graphic>
+                </Label>
+                <Button fx:id="connectionButton" text="Conexión" onAction="#onOpenConnection">
+                    <graphic><FontIcon iconLiteral="bi-sliders"/></graphic>
+                    <tooltip><Tooltip text="Configurar la conexión con el ESP32 (Bluetooth/WiFi) y la red de la cámara"/></tooltip>
+                </Button>
+                <Separator orientation="VERTICAL"/>
+                <Button fx:id="uploadButton" text="Enviar" onAction="#onUploadSequence">
+                    <graphic><FontIcon iconLiteral="bi-upload"/></graphic>
+                    <tooltip><Tooltip text="Enviar la secuencia al ESP32"/></tooltip>
+                </Button>
+                <Button fx:id="runButton" onAction="#onRunFromPlayhead" styleClass="icon-button">
+                    <graphic><FontIcon iconLiteral="bi-play-circle"/></graphic>
+                    <tooltip><Tooltip text="Ejecutar en el ESP32 desde el cursor de reproducción"/></tooltip>
+                </Button>
+                <Button fx:id="stopButton" onAction="#onStopAll" styleClass="icon-button">
+                    <graphic><FontIcon iconLiteral="bi-stop-fill"/></graphic>
+                    <tooltip><Tooltip text="Detener el ESP32 y apagar todas las salidas"/></tooltip>
+                </Button>
+                <CheckBox fx:id="syncCheck" text="Sincronizar con video">
+                    <tooltip><Tooltip text="Al reproducir/pausar el video, el ESP32 hace lo mismo"/></tooltip>
+                </CheckBox>
+            </HBox>
+
+            <Separator orientation="VERTICAL"/>
+            <Button text="Abrir video" onAction="#onOpenVideo" styleClass="accent-button">
+                <graphic><FontIcon iconLiteral="bi-folder2-open"/></graphic>
+            </Button>
+            <Button text="Guardar" onAction="#onSave" styleClass="ghost-button">
+                <graphic><FontIcon iconLiteral="bi-save"/></graphic>
+                <tooltip><Tooltip text="Guardar la línea de tiempo como preset (del video o suelto) o cargar uno de la lista"/></tooltip>
+            </Button>
+        </HBox>
+    </top>
+
+    <!-- Panel de bloques de efecto -->
+    <left>
+        <ScrollPane fitToWidth="true" fitToHeight="true" hbarPolicy="NEVER" styleClass="palette-scroll">
+            <EffectPalette fx:id="palette"/>
+        </ScrollPane>
+    </left>
+
+    <!-- Reproductor + línea de tiempo -->
+    <center>
+        <SplitPane orientation="VERTICAL" dividerPositions="0.55" styleClass="main-split">
+            <VideoPlayerView fx:id="player"/>
+            <TimelineView fx:id="timeline"/>
+        </SplitPane>
+    </center>
+
+    <!-- Propiedades del bloque seleccionado y, abajo, la vista en vivo de los actuadores -->
+    <right>
+        <VBox styleClass="right-column">
+            <ScrollPane fitToWidth="true" fitToHeight="true" hbarPolicy="NEVER" styleClass="inspector-scroll"
+                        VBox.vgrow="ALWAYS">
+                <EffectInspector fx:id="inspector"/>
+            </ScrollPane>
+            <ActuatorView fx:id="actuatorView"/>
+        </VBox>
+    </right>
+
+    <!-- Barra de estado -->
+    <bottom>
+        <HBox styleClass="status-bar" alignment="CENTER_LEFT" spacing="10">
+            <Label fx:id="statusLabel"/>
+            <Separator orientation="VERTICAL"/>
+            <Label fx:id="connectionMessageLabel" minWidth="0"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="blockCountLabel" minWidth="-Infinity"/>
+        </HBox>
+    </bottom>
+</BorderPane>

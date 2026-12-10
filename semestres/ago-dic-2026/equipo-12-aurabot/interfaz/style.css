@@ -1,0 +1,241 @@
+/*
+============================================
+Proyecto:  AuraBot — Asistente Interactivo de Escritorio
+Archivo:   styles.css
+Objetivo:  Estilos y diseño responsivo en tema oscuro para el dashboard web
+Equipo:    Sandoval Cuevas Pedro (23240325), Taboada Ramírez Salvador (23240999), Barroso Garcia Braulio Axel (23240327)
+Materia:   Sistemas Programables — ISC TecNM León
+Semestre:  ago-dic-2026
+============================================
+*/
+
+:root {
+    --bg-main: #0f1419;
+    --bg-panel: #161d24;
+    --bg-card: #1c252e;
+    --border: #2c3845;
+    --text-primary: #e6edf3;
+    --text-muted: #8b949e;
+    --accent: #38bdf8;
+    --accent-hover: #0ea5e9;
+    --status-online: #22c55e;
+    --status-offline: #ef4444;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    background-color: var(--bg-main);
+    color: var(--text-primary);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.5;
+    padding: 24px;
+}
+
+.container {
+    max-width: 1000px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+/* Barra superior */
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 20px;
+    background-color: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+}
+
+.brand h1 {
+    font-size: 1.25rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.brand span {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-family: ui-monospace, Consolas, monospace;
+}
+
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    background-color: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+.status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: var(--status-offline);
+}
+
+.status-badge.online .status-dot {
+    background-color: var(--status-online);
+}
+
+.status-badge.online #estado {
+    color: var(--status-online);
+}
+
+#estado {
+    color: var(--status-offline);
+}
+
+/* Paneles principales */
+.panel {
+    background-color: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 20px;
+}
+
+.panel-title {
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    margin-bottom: 16px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+}
+
+/* Grid de telemetría */
+.telemetry-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+}
+
+.metric-card {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 16px;
+}
+
+.metric-label {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+}
+
+.metric-value {
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+/* Sección inferior: Control y Alertas */
+.bottom-grid {
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+    gap: 20px;
+}
+
+.control-box {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.control-desc {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+}
+
+button {
+    background-color: var(--accent);
+    color: #0f1419;
+    border: none;
+    border-radius: 4px;
+    padding: 12px 16px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+button:hover {
+    background-color: var(--accent-hover);
+}
+
+button:active {
+    transform: translateY(1px);
+}
+
+.btn-secondary {
+    background-color: var(--bg-card);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+}
+
+.btn-secondary:hover {
+    background-color: #25313d;
+}
+
+.feedback-msg {
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    min-height: 1.2em;
+}
+
+/* Lista estilo consola para alertas */
+.log-list {
+    list-style: none;
+    background-color: var(--bg-main);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 12px;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 0.85rem;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.log-list li {
+    padding: 6px 8px;
+    border-left: 2px solid var(--accent);
+    background-color: var(--bg-card);
+    color: var(--text-primary);
+}
+
+/* Adaptación para pantallas pequeñas */
+@media (max-width: 768px) {
+    header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+    }
+
+    .bottom-grid {
+        grid-template-columns: 1fr;
+    }
+}

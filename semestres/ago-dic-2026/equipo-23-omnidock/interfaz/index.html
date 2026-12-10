@@ -1,0 +1,473 @@
+<!--
+===========================================================================
+Proyecto: OmniDock - Alcancía Inteligente
+Archivo:  index.html
+Objetivo: Dashboard completo en tiempo real con gráfica histórica (Chart.js),
+          estado actual, desglose por denominación y alertas de seguridad.
+Equipo:   Israel Domínguez Zendejas (23240380),
+          Jesús Fernández Olmos (23240357),
+          Emilio Uriel Rocha Manzano (23240356)
+Materia:  Sistemas Programables - ISC TecNM León
+Semestre: ago-dic-2026
+===========================================================================
+-->
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OmniDock — Dashboard Inteligente</title>
+  <script src="https://unpkg.com/mqtt@4.3.7/dist/mqtt.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1320;
+      --card: #152232;
+      --border: #24354a;
+      --text: #f0f6fc;
+      --muted: #94a3b8;
+      --accent: #2ea8ff;
+      --green: #38e54d;
+      --red: #ff4d4d;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { background-color: var(--bg); color: var(--text); padding: 32px 20px; }
+    .container { max-width: 1020px; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
+    h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.5px; }
+    .broker-bar { display: flex; gap: 8px; align-items: center; background: var(--card); padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border); }
+    .broker-bar input { background: #0b1320; color: var(--text); border: 1px solid var(--border); padding: 6px 10px; border-radius: 6px; width: 185px; font-size: 0.85rem; }
+    .grid-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; margin-bottom: 20px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 24px; box-shadow: 0 8px 24px rgba(0,0,0,0.25); }
+    .card-title { font-size: 1rem; color: #cbd5e1; margin-bottom: 12px; font-weight: 500; }
+    .saldo-valor { font-size: 3.1rem; font-weight: 800; color: var(--accent); margin-bottom: 12px; }
+    .status-row { display: flex; align-items: center; gap: 10px; font-size: 0.92rem; color: #cbd5e1; margin-top: 6px; }
+    .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--amber); display: inline-block; }
+    .dot.online { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .dot.offline { background: var(--red); }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+    button { border: none; padding: 10px 18px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.9rem; transition: opacity 0.15s; }
+    button:hover { opacity: 0.88; }
+    .btn-primary { background: #0ea5e9; color: #fff; }
+    .btn-secondary { background: #475569; color: #fff; }
+    .btn-amber { background: #d97706; color: #fff; }
+    .denom-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(95px, 1fr)); gap: 10px; margin-top: 12px; }
+    .denom-box { background: #0f1926; border: 1px solid var(--border); border-radius: 10px; padding: 10px; text-align: center; }
+    .denom-label { font-size: 0.8rem; color: var(--muted); }
+    .denom-count { font-size: 1.3rem; font-weight: 700; color: var(--text); margin-top: 4px; }
+    .log-list { list-style: none; margin-top: 14px; max-height: 250px; overflow-y: auto; }
+    .log-item { display: flex; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 0.92rem; }
+    .log-item.alerta { background-color: rgba(255, 77, 77, 0.15); border-left: 4px solid var(--red); }
+    .log-time { color: var(--muted); font-family: monospace; margin-right: 12px; }
+    .log-monto { font-weight: 700; color: var(--green); }
+    .badge-fb { font-size: 0.78rem; padding: 3px 8px; border-radius: 6px; background: #1e293b; color: #38bdf8; border: 1px solid #334155; }
+    .grafica-container { width: 100%; height: 280px; }
+    .grafica-encabezado { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+    .periodos { display: flex; background: #0b1320; border: 1px solid var(--border); border-radius: 8px; padding: 3px; }
+    .periodos button { background: transparent; color: var(--muted); padding: 6px 14px; border-radius: 6px; font-size: 0.85rem; }
+    .periodos button.activo { background: #0ea5e9; color: #fff; }
+    input.exceso { border-color: var(--red) !important; color: var(--red) !important; }
+    .log-monto.retiro { color: var(--amber); }
+    .boveda-abierta { color: var(--red); font-size: 1.7rem; font-weight: 800; margin: 6px 0 8px; animation: parpadeo 1.2s ease-in-out infinite; }
+    @keyframes parpadeo { 50% { opacity: 0.55; } }
+    .manual-fila { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
+    .manual-fila select, .manual-fila input { background: #0b1320; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; font-size: 0.95rem; }
+    .manual-fila input { width: 80px; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>OmniDock — Alcancía Inteligente</h1>
+      <div class="broker-bar">
+        <span style="font-size: 0.82rem; color: var(--muted);">Broker WS:</span>
+        <input type="text" id="brokerInput" value="ws://127.0.0.1:8884" />
+        <input type="text" id="brokerUser" placeholder="Usuario" autocomplete="username" style="width: 90px;" />
+        <input type="password" id="brokerPass" placeholder="Contraseña" autocomplete="current-password" style="width: 100px;" />
+        <button class="btn-primary" style="padding: 6px 12px;" onclick="conectarBroker()">Conectar</button>
+      </div>
+    </header>
+
+    <div class="grid-top">
+      <div class="card">
+        <div class="card-title">Saldo Total Resguardado</div>
+        <div class="saldo-valor" id="saldoTotal">$0 MXN</div>
+        <div class="status-row">
+          <span class="dot" id="mqttDot"></span>
+          <span id="mqttTexto">Conectando a Mosquitto...</span>
+          <span class="badge-fb" id="fbBadge">Firebase: Local</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Cerradura Biométrica y Puerta</div>
+        <div style="font-size: 1.05rem; margin-bottom: 6px;">
+          Estado: <strong id="estadoPuerta" style="color: var(--green);">Cerrada (Segura)</strong>
+        </div>
+        <div class="boveda-abierta" id="avisoBoveda" hidden>¡Bóveda abierta!</div>
+        <div style="font-size: 0.85rem; color: var(--muted);" id="estadoHuella">
+          Lector AS608 activo en espera de huella
+        </div>
+        <div class="btn-row">
+          <button class="btn-primary" onclick="enviarComando('omnidock/actuador/puerta/cmd', 'OPEN')">Liberar Seguro</button>
+          <button class="btn-secondary" onclick="enviarComando('omnidock/actuador/puerta/cmd', 'CLOSE')">Bloquear</button>
+          <button class="btn-amber" onclick="registrarHuella()">Registrar Huella</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- REQUISITO SPRINT 3: Gráfica Histórica -->
+    <div class="card" style="margin-bottom: 20px;">
+      <div class="grafica-encabezado">
+        <div class="card-title" style="margin: 0;">Gráfica Histórica de Saldo e Ingresos</div>
+        <div class="periodos" id="periodos">
+          <button data-periodo="hora">Hora</button>
+          <button data-periodo="dia" class="activo">Día</button>
+          <button data-periodo="semana">Semana</button>
+          <button data-periodo="mes">Mes</button>
+        </div>
+      </div>
+      <div class="grafica-container">
+        <canvas id="graficaSaldo"></canvas>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom: 20px;">
+      <div class="card-title">Desglose de Monedas y Billetes Clasificados por IA</div>
+      <div class="denom-grid">
+        <div class="denom-box"><div class="denom-label">Moneda $1</div><div class="denom-count" id="m1">0</div></div>
+        <div class="denom-box"><div class="denom-label">Moneda $2</div><div class="denom-count" id="m2">0</div></div>
+        <div class="denom-box"><div class="denom-label">Moneda $5</div><div class="denom-count" id="m5">0</div></div>
+        <div class="denom-box"><div class="denom-label">Moneda $10</div><div class="denom-count" id="m10">0</div></div>
+        <div class="denom-box"><div class="denom-label">Billete $20</div><div class="denom-count" id="b20">0</div></div>
+        <div class="denom-box"><div class="denom-label">Billete $50</div><div class="denom-count" id="b50">0</div></div>
+        <div class="denom-box"><div class="denom-label">Billete $100</div><div class="denom-count" id="b100">0</div></div>
+        <div class="denom-box"><div class="denom-label">Billete $200</div><div class="denom-count" id="b200">0</div></div>
+        <div class="denom-box"><div class="denom-label">Billete $500</div><div class="denom-count" id="b500">0</div></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom: 20px;">
+      <div class="card-title">Retirar Dinero</div>
+      <div style="font-size: 0.85rem; color: var(--muted);">
+        Abre la bóveda con tu huella, saca el dinero y escribe cuánto sacaste.
+      </div>
+      <form class="manual-fila" onsubmit="registrarRetiro(); return false;">
+        <span style="font-size: 1.2rem; font-weight: 700;">$</span>
+        <input type="number" id="retiroMonto" min="1" step="1" placeholder="0" style="width: 140px; font-size: 1.2rem;" oninput="revisarRetiro()" />
+        <span style="color: var(--muted);">MXN</span>
+        <button type="submit" class="btn-amber">Registrar Retiro</button>
+        <button type="button" class="btn-secondary" onclick="llenarTodo()">Vaciar Todo</button>
+      </form>
+      <div id="retiroError" style="color: var(--red); margin-top: 8px; min-height: 1.2em;"></div>
+    </div>
+
+    <div class="card" style="margin-bottom: 20px;">
+      <div class="card-title">Registrar Moneda o Billete No Detectado</div>
+      <div style="font-size: 0.85rem; color: var(--muted);">
+        Si la alcancía se tragó una moneda o un billete y no lo sumó, anótalo aquí.
+      </div>
+      <div class="manual-fila">
+        <select id="manualPieza"></select>
+        <span style="color: var(--muted);">Cantidad</span>
+        <input type="number" id="manualCantidad" min="1" step="1" value="1" />
+        <button class="btn-primary" onclick="registrarIngresoManual()">Sumar al Saldo</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Bitácora de Eventos y Alertas</div>
+      <ul class="log-list" id="bitacoraLista">
+        <li class="log-item"><span style="color: var(--muted);">Esperando eventos del sistema...</span></li>
+      </ul>
+    </div>
+  </div>
+
+  <script>
+    let client = null;
+    let chartSaldo = null;
+    let serieSaldo = [];      // [[ms, saldo], ...] que publica el servidor en omnidock/servidor/historico
+    let periodo = 'dia';
+
+    // Cuántos periodos se muestran hacia atrás y cómo se rotulan
+    const PERIODOS = {
+      hora:   { n: 24, etiqueta: d => d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) },
+      dia:    { n: 30, etiqueta: d => d.toLocaleDateString('es-MX', { day: '2-digit', month: 'short' }) },
+      semana: { n: 12, etiqueta: d => 'Sem ' + d.toLocaleDateString('es-MX', { day: '2-digit', month: 'short' }) },
+      mes:    { n: 12, etiqueta: d => d.toLocaleDateString('es-MX', { month: 'short', year: 'numeric' }) }
+    };
+
+    function inicioDe(fecha, p) {
+      const d = new Date(fecha);
+      d.setMinutes(0, 0, 0);
+      if (p === 'hora') return d;
+      d.setHours(0);
+      if (p === 'semana') d.setDate(d.getDate() - ((d.getDay() + 6) % 7));  // lunes
+      if (p === 'mes') d.setDate(1);
+      return d;
+    }
+
+    function mover(fecha, p, pasos) {
+      const d = new Date(fecha);
+      if (p === 'hora') d.setHours(d.getHours() + pasos);
+      else if (p === 'dia') d.setDate(d.getDate() + pasos);
+      else if (p === 'semana') d.setDate(d.getDate() + 7 * pasos);
+      else d.setMonth(d.getMonth() + pasos);
+      return d;
+    }
+
+    // Por periodo: saldo al terminar y lo que entró (suma de los aumentos del saldo)
+    function agruparSerie(serie, p, ahora = new Date()) {
+      const { n, etiqueta } = PERIODOS[p];
+      const actual = inicioDe(ahora, p);
+      const etiquetas = [], saldos = [], ingresos = [];
+      let i = 0, ultimo = null;
+      for (let k = n - 1; k >= 0; k--) {
+        const ini = mover(actual, p, -k).getTime(), fin = mover(actual, p, -k + 1).getTime();
+        let entro = 0;
+        for (; i < serie.length && serie[i][0] < fin; i++) {
+          const previo = ultimo === null ? 0 : ultimo;  // la alcancía empieza en $0
+          if (serie[i][0] >= ini && serie[i][1] > previo) entro += serie[i][1] - previo;
+          ultimo = serie[i][1];
+        }
+        etiquetas.push(etiqueta(new Date(ini)));
+        saldos.push(ultimo);
+        ingresos.push(ultimo === null ? null : entro);
+      }
+      // los periodos antes del primer dato no se dibujan
+      const primero = saldos.findIndex(v => v !== null);
+      const desde = primero < 0 ? n : primero;
+      return { etiquetas: etiquetas.slice(desde), saldos: saldos.slice(desde), ingresos: ingresos.slice(desde) };
+    }
+
+    function inicializarGrafica() {
+      document.querySelectorAll('#periodos button').forEach(b => b.addEventListener('click', () => {
+        periodo = b.dataset.periodo;
+        document.querySelectorAll('#periodos button').forEach(x => x.classList.toggle('activo', x === b));
+        dibujarGrafica();
+      }));
+      if (typeof Chart === 'undefined') return;  // sin internet no carga Chart.js
+      const ctx = document.getElementById('graficaSaldo').getContext('2d');
+      const dinero = v => '$' + Number(v).toLocaleString('es-MX');
+      chartSaldo = new Chart(ctx, {
+        data: {
+          labels: [],
+          datasets: [{
+            type: 'line',
+            label: 'Saldo al final del periodo ($ MXN)',
+            data: [],
+            borderColor: '#2ea8ff',
+            backgroundColor: 'rgba(46, 168, 255, 0.1)',
+            borderWidth: 2,
+            pointRadius: 3,
+            fill: true,
+            tension: 0.3,
+            yAxisID: 'y'
+          }, {
+            type: 'bar',
+            label: 'Ingresos del periodo ($ MXN)',
+            data: [],
+            backgroundColor: 'rgba(56, 229, 77, 0.55)',
+            borderRadius: 4,
+            maxBarThickness: 40,
+            yAxisID: 'y1'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 300 },
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { labels: { color: '#f0f6fc' } },
+            tooltip: { callbacks: { label: c => `${c.dataset.label.split(' (')[0]}: ${dinero(c.raw)}` } }
+          },
+          scales: {
+            x: { ticks: { color: '#94a3b8' }, grid: { color: '#24354a' } },
+            y: { position: 'left', beginAtZero: true, grid: { color: '#24354a' },
+                 ticks: { color: '#2ea8ff', precision: 0, callback: dinero } },
+            y1: { position: 'right', beginAtZero: true, grid: { drawOnChartArea: false },
+                  ticks: { color: '#38e54d', precision: 0, callback: dinero } }
+          }
+        }
+      });
+      dibujarGrafica();
+      setInterval(dibujarGrafica, 60000);  // para que avance la hora/día aunque no entre dinero
+    }
+
+    function dibujarGrafica() {
+      if (!chartSaldo) return;
+      const g = agruparSerie(serieSaldo, periodo);
+      chartSaldo.data.labels = g.etiquetas;
+      chartSaldo.data.datasets[0].data = g.saldos;
+      chartSaldo.data.datasets[1].data = g.ingresos;
+      chartSaldo.update();
+    }
+
+    function conectarBroker() {
+      if (client) {
+        try { client.end(true); } catch (e) {}
+      }
+      const url = document.getElementById('brokerInput').value.trim();
+      document.getElementById('mqttTexto').textContent = 'Conectando...';
+      document.getElementById('mqttDot').className = 'dot';
+
+      const usuario = document.getElementById('brokerUser').value.trim();
+      const clave = document.getElementById('brokerPass').value;
+      client = usuario ? mqtt.connect(url, { username: usuario, password: clave }) : mqtt.connect(url);
+
+      client.on('connect', () => {
+        document.getElementById('mqttDot').className = 'dot online';
+        document.getElementById('mqttTexto').textContent = 'Conectado en tiempo real';
+        client.subscribe('omnidock/#');
+      });
+
+      client.on('error', () => {
+        document.getElementById('mqttDot').className = 'dot offline';
+        document.getElementById('mqttTexto').textContent = 'Sin conexión al broker local';
+      });
+
+      client.on('message', (topic, payload) => {
+        try {
+          const data = JSON.parse(payload.toString());
+          if (topic === 'omnidock/servidor/saldo') {
+            actualizarTablero(data);
+          } else if (topic === 'omnidock/servidor/historico') {
+            serieSaldo = Array.isArray(data) ? data : [];
+            dibujarGrafica();
+          } else if (topic === 'omnidock/sensor/huella') {
+            const el = document.getElementById('estadoHuella');
+            if (data.acceso) {
+              el.textContent = `Último acceso autorizado: Usuario ID #${data.id}`;
+              el.style.color = '#38e54d';
+              mostrarBoveda(true);  // sin esperar al servidor
+            } else if (data.acceso === false) {
+              el.textContent = 'ALERTA: Intento de acceso con huella no registrada';
+              el.style.color = '#ff4d4d';
+            }
+          }
+        } catch (e) {}
+      });
+    }
+
+    function actualizarTablero(estado) {
+      ultimoEstado = estado;
+      revisarRetiro();
+      document.getElementById('saldoTotal').textContent = `$${estado.saldo_total || 0} MXN`;
+      document.getElementById('fbBadge').textContent = estado.firebase_sync ? 'Firebase: Sincronizado OK' : 'Alerta: Firebase Caído';
+
+      const m = estado.monedas || {};
+      ['1', '2', '5', '10'].forEach(k => {
+        document.getElementById('m' + k).textContent = m[k] || 0;
+      });
+
+      const b = estado.billetes || {};
+      ['20', '50', '100', '200', '500'].forEach(k => {
+        document.getElementById('b' + k).textContent = b[k] || 0;
+      });
+
+      mostrarBoveda(!!estado.puerta_abierta);
+
+      const ul = document.getElementById('bitacoraLista');
+      const hist = estado.historial || [];
+      if (hist.length > 0) {
+        ul.innerHTML = hist.map(item => {
+          const isAlert = item.categoria === 'alerta' ? ' alerta' : '';
+          return `
+          <li class="log-item${isAlert}">
+            <div>
+              <span class="log-time">[${item.hora}]</span>
+              <span style="${isAlert ? 'color: var(--red); font-weight: 600;' : ''}">${item.evento}</span>
+            </div>
+            <div class="log-monto${item.monto < 0 ? ' retiro' : ''}">${item.monto > 0 ? '+$' + item.monto + ' MXN' : item.monto < 0 ? '-$' + (-item.monto) + ' MXN' : ''}</div>
+          </li>
+        `;
+        }).join('');
+      }
+    }
+
+    function enviarComando(topico, mensaje) {
+      if (client && client.connected) {
+        client.publish(topico, mensaje);
+      } else {
+        alert('Error: Conéctate primero al broker Mosquitto.');
+      }
+    }
+
+    function registrarHuella() {
+      const id = prompt('Ingresa el número de ID (1 a 127) para guardar la nueva huella en el sensor AS608:', '1');
+      if (id) {
+        enviarComando('omnidock/actuador/huella/cmd', JSON.stringify({ registrar_id: parseInt(id, 10) }));
+        alert('Comando enviado. Coloca tu dedo en el sensor AS608 dos veces cuando parpadee la luz.');
+      }
+    }
+
+    function mostrarBoveda(abierta) {
+      const pEl = document.getElementById('estadoPuerta');
+      pEl.textContent = abierta ? 'Abierta' : 'Cerrada (Segura)';
+      pEl.style.color = abierta ? 'var(--red)' : 'var(--green)';
+      document.getElementById('avisoBoveda').hidden = !abierta;
+    }
+
+    function registrarIngresoManual() {
+      const [g, d, etiqueta] = PIEZAS[Number(document.getElementById('manualPieza').value)];
+      const n = Number(document.getElementById('manualCantidad').value);
+      if (!Number.isInteger(n) || n < 1 || n > 500) { alert('La cantidad debe ser un número entero de 1 a 500.'); return; }
+      if (!confirm(`¿Sumar ${n} × ${etiqueta} ($${n * Number(d)} MXN) al saldo?`)) return;
+      enviarComando('omnidock/servidor/ingreso_manual', JSON.stringify({ [g]: { [d]: n } }));
+      document.getElementById('manualCantidad').value = 1;
+    }
+
+    // [grupo, denominación, etiqueta] para el ingreso manual
+    const PIEZAS = [
+      ['monedas', '1', 'Moneda $1'], ['monedas', '2', 'Moneda $2'], ['monedas', '5', 'Moneda $5'],
+      ['monedas', '10', 'Moneda $10'], ['billetes', '20', 'Billete $20'], ['billetes', '50', 'Billete $50'],
+      ['billetes', '100', 'Billete $100'], ['billetes', '200', 'Billete $200'], ['billetes', '500', 'Billete $500']
+    ];
+    let ultimoEstado = null;
+
+    function crearPanelRetiro() {
+      document.getElementById('manualPieza').innerHTML =
+        PIEZAS.map(([g, d, etiqueta], i) => `<option value="${i}">${etiqueta}</option>`).join('');
+    }
+
+    // ---- Retiro de dinero: el dueño escribe la cantidad que sacó
+    // Devuelve el monto válido, o null (y explica por qué) si no se puede registrar
+    function revisarRetiro() {
+      const input = document.getElementById('retiroMonto');
+      const texto = input.value.trim();
+      const monto = Number(texto);
+      const saldo = ultimoEstado ? (ultimoEstado.saldo_total || 0) : 0;
+      let error = '';
+      if (texto === '') error = '';
+      else if (!Number.isInteger(monto) || monto < 1) error = 'Escribe una cantidad entera en pesos.';
+      else if (monto > saldo) error = `En la bóveda solo hay $${saldo} MXN.`;
+      input.classList.toggle('exceso', error !== '');
+      document.getElementById('retiroError').textContent = error;
+      return texto !== '' && !error ? monto : null;
+    }
+
+    function registrarRetiro() {
+      if (!ultimoEstado) { alert('Todavía no llega el saldo del servidor.'); return; }
+      const monto = revisarRetiro();
+      if (monto === null) { document.getElementById('retiroMonto').focus(); return; }
+      if (!confirm(`¿Registrar un retiro de $${monto} MXN?`)) return;
+      enviarComando('omnidock/servidor/retiro', JSON.stringify({ monto }));
+      document.getElementById('retiroMonto').value = '';
+      revisarRetiro();
+    }
+
+    function llenarTodo() {
+      document.getElementById('retiroMonto').value = ultimoEstado ? (ultimoEstado.saldo_total || 0) : '';
+      revisarRetiro();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      crearPanelRetiro();
+      inicializarGrafica();
+      conectarBroker();
+    });
+  </script>
+</body>
+</html>

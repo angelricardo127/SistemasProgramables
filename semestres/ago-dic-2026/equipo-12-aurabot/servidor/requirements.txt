@@ -1,0 +1,4 @@
+opencv-contrib-python>=4.8.0
+paho-mqtt>=2.0.0
+numpy>=1.21.0
+firebase-admin>=6.0.0

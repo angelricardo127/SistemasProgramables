@@ -1,0 +1,11 @@
+# ---- Secretos de Firebase: NUNCA se suben a GitHub ----
+firebase/config_local.json
+firebase/llave*.json
+*firebase-adminsdk*.json
+
+# ---- Python ----
+__pycache__/
+*.pyc
+
+# ---- Archivos del IDE (IntelliJ/PyCharm) ----
+.idea/

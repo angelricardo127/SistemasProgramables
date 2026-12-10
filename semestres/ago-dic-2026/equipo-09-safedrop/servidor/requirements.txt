@@ -1,0 +1,14 @@
+# Proyecto: SafeDrop IA | Equipo 09
+# Objetivo: Declarar dependencias del servidor.
+# Integrantes: Alan Medina Rivas (23240426); Víctor Hugo Ojeda Cabrera (23240390)
+# Materia: Sistemas Programables | ISC TecNM León | ago-dic-2026
+
+# Entorno completo. Instalar torch y torchvision CPU por separado (ver README).
+opencv-python
+numpy
+pyzbar
+paho-mqtt>=2.0,<3.0
+qrcode[pil]
+requests
+ultralytics==8.4.220
+firebase-admin==7.8.0

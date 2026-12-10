@@ -1,0 +1,6 @@
+# Entorno de Python del proyecto y archivos que se generan solos
+.venv/
+__pycache__/
+ia/modelos/
+deteccion.log
+ia/camara_ip.txt

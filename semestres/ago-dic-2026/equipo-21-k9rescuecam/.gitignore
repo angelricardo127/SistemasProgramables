@@ -1,0 +1,18 @@
+# Credenciales privadas
+config.py
+firmware/config.py
+firmware/cam/config.py
+servidor/config.py
+serviceAccountKey.json
+.env
+
+# Datos biométricos y modelos entrenados
+servidor/IA/dataset/*
+!servidor/IA/dataset/Instrucciones.txt
+*.onnx
+*.xml
+*.caffemodel
+
+# Archivos temporales de Python
+__pycache__/
+*.pyc

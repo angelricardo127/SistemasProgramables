@@ -1,0 +1,13 @@
+// Proyecto: SafeDrop IA | Equipo 09
+// Objetivo: Definir las reglas restrictivas de referencia para Firestore.
+// Integrantes: Alan Medina Rivas (23240426); Víctor Hugo Ojeda Cabrera (23240390)
+// Materia: Sistemas Programables | ISC TecNM León | ago-dic-2026
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

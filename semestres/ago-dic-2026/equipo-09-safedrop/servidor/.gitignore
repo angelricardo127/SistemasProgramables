@@ -1,0 +1,38 @@
+# Credenciales y configuracion local (la raiz tambien ignora config.py)
+config.py
+.env
+.env.*
+# Pases QR y evidencias generadas localmente
+qr_autorizados*.sqlite3*
+qr_autorizado*.png
+ultima_foto.bmp
+vista_safedrop_corregida.jpg
+__pycache__/
+qr_*.png
+ultima_evidencia.bmp
+
+# IA: dependencias, pesos y capturas locales
+.venv_ia/
+.venv/
+*.pt
+resultados_ia_local/
+prueba_ia_*.jpg
+ultima_ia.bmp
+runs/
+# Scripts experimentales sustituidos por el servidor integrado
+prueba_ia.py
+ia_mqtt_prueba.py
+servidor_ia_qr.py
+
+# Credenciales Firebase y pruebas locales anteriores
+firebase_key*.json
+*firebase-adminsdk*.json
+serviceAccountKey*.json
+SafeDrop_privado/
+prueba_firebase.py
+monitor_firebase.py
+monitor_firebase_v2.py
+
+# Dashboard anterior conservado como respaldo local
+/dashboard_safedrop.py
+/resultados_visitas_v4_local/

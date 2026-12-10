@@ -1,0 +1,23 @@
+# Ignorar credenciales reales (Wi-Fi, MQTT y Firebase)
+firmware/config.py
+servidor/credenciales_firebase.json
+servidor/mosquitto/passwd
+
+# Ignorar archivos compilados y caché de Python
+__pycache__/
+*.py[cod]
+*$py.class
+.vscode/
+
+# Ignorar audios generados localmente e imágenes de prueba
+mp3/
+ultima_captura_billete.jpg
+estado_boveda.json
+historico_saldo.json
+servidor/fotos_calibracion/
+# Imágenes oficiales de Banxico para las fotos sintéticas (no se redistribuyen)
+servidor/ia/referencias/
+
+# Dependencias de Node (generador de STL)
+node_modules/
+vista_previa_calibracion.png

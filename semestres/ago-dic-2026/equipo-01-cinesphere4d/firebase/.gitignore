@@ -1,0 +1,4 @@
+# La llave de servicio y la configuración local se quedan solo en tu PC
+config_local.json
+llave*.json
+*firebase-adminsdk*.json

@@ -1,0 +1,28 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "presets": {
+      "$preset": {
+        ".validate": "newData.hasChildren(['id', 'nombre', 'duracion', 'actualizado'])",
+        ".indexOn": ["actualizado"]
+      }
+    },
+    "historial_ia": {
+      "$sesion": {
+        ".indexOn": ["t", "escena"]
+      }
+    },
+    "ia": {
+      "detecciones": {
+        ".indexOn": ["t", "escena"]
+      }
+    },
+    "eventos": {
+      "$dia": {
+        ".indexOn": ["t", "tipo"]
+      }
+    }
+  }
+}
